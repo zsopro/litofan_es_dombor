@@ -1,0 +1,2884 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>3D Litofán &amp; Érme Dombormű STL Stúdió</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --panel-2: #0b1220;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-hover: #0ea5e9;
+      --gold: #f59e0b;
+      --border: #334155;
+      --success: #22c55e;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+    }
+
+    header {
+      padding: 16px 24px;
+      border-bottom: 1px solid var(--border);
+      background: rgba(15, 23, 42, 0.94);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+
+    header h1 {
+      margin: 0;
+      font-size: 1.25rem;
+      font-weight: 700;
+    }
+
+    header p {
+      margin: 2px 0 0;
+      color: var(--muted);
+      font-size: 0.88rem;
+    }
+
+    .group-nav {
+      display: inline-flex;
+      gap: 8px;
+      background: var(--panel-2);
+      padding: 4px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+    }
+
+    .tab-btn {
+      background: transparent;
+      color: var(--muted);
+      border: none;
+      padding: 7px 14px;
+      border-radius: 7px;
+      font-weight: 600;
+      font-size: 0.86rem;
+      cursor: pointer;
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+
+    .tab-btn.active {
+      background: var(--accent);
+      color: #062033;
+    }
+
+    .tab-btn.active.coin-tab {
+      background: var(--gold);
+      color: #1c1203;
+    }
+
+    .container {
+      display: grid;
+      grid-template-columns: 395px 1fr;
+      gap: 20px;
+      padding: 20px 24px;
+      max-width: 1540px;
+      margin: 0 auto;
+    }
+
+    @media (max-width: 1020px) {
+      .container {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+    }
+
+    .card h2 {
+      margin: 14px 0 12px;
+      font-size: 1rem;
+      color: var(--accent);
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 6px;
+    }
+
+    .card h2.coin-title {
+      color: var(--gold);
+    }
+
+    .param-group {
+      margin-bottom: 12px;
+      position: relative;
+    }
+
+    .param-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.88rem;
+      margin-bottom: 4px;
+      gap: 8px;
+    }
+
+    .label-with-info {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      flex: 1 1 auto;
+      min-width: 0;
+    }
+
+    label {
+      color: var(--text);
+    }
+
+    .info-wrap {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .info-btn {
+      width: 18px;
+      height: 18px;
+      border-radius: 999px;
+      border: 1px solid rgba(148, 163, 184, 0.55);
+      background: rgba(11, 18, 32, 0.85);
+      color: var(--accent);
+      font-family: Georgia, "Times New Roman", serif;
+      font-style: italic;
+      font-weight: 700;
+      font-size: 12px;
+      line-height: 1;
+      padding: 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      user-select: none;
+      transition: background 0.15s ease, border-color 0.15s ease, transform 0.12s ease;
+    }
+
+    .coin-controls .info-btn {
+      color: var(--gold);
+    }
+
+    .info-btn:hover,
+    .info-btn:focus-visible,
+    .info-wrap.is-open .info-btn {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #062033;
+      outline: none;
+    }
+
+    .coin-controls .info-btn:hover,
+    .coin-controls .info-btn:focus-visible,
+    .coin-controls .info-wrap.is-open .info-btn {
+      background: var(--gold);
+      border-color: var(--gold);
+      color: #1c1203;
+    }
+
+    .info-popover {
+      display: none;
+      position: absolute;
+      left: 50%;
+      bottom: calc(100% + 8px);
+      transform: translateX(-50%);
+      width: 265px;
+      max-width: calc(100vw - 48px);
+      background: #090f1c;
+      color: var(--text);
+      border: 1px solid var(--accent);
+      border-radius: 10px;
+      padding: 9px 11px;
+      font-size: 0.8rem;
+      line-height: 1.38;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.55);
+      z-index: 60;
+      pointer-events: none;
+    }
+
+    .coin-controls .info-popover {
+      border-color: var(--gold);
+    }
+
+    .info-popover::after {
+      content: "";
+      position: absolute;
+      top: 100%;
+      left: 50%;
+      transform: translateX(-50%);
+      border: 6px solid transparent;
+      border-top-color: var(--accent);
+    }
+
+    .coin-controls .info-popover::after {
+      border-top-color: var(--gold);
+    }
+
+    .info-wrap:hover .info-popover,
+    .info-wrap.is-open .info-popover {
+      display: block;
+    }
+
+    .info-wrap.is-open .info-popover {
+      pointer-events: auto;
+    }
+
+    .info-rec {
+      margin-top: 6px;
+      padding-top: 5px;
+      border-top: 1px solid rgba(148, 163, 184, 0.25);
+      color: #bae6fd;
+      font-weight: 600;
+      font-size: 0.78rem;
+    }
+
+    .coin-controls .info-rec {
+      color: #fde68a;
+    }
+
+    @media (max-width: 720px) {
+      .info-popover {
+        position: fixed;
+        left: 12px;
+        right: 12px;
+        bottom: 14px;
+        top: auto;
+        transform: none;
+        width: auto;
+        max-width: none;
+        z-index: 120;
+        padding: 12px 14px;
+        font-size: 0.84rem;
+      }
+
+      .info-popover::after {
+        display: none;
+      }
+    }
+
+    .val-badge {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.82rem;
+      color: var(--accent);
+      background: var(--panel-2);
+      padding: 2px 6px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+    }
+
+    .num-input-wrap {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 2px 6px;
+      flex-shrink: 0;
+    }
+
+    .num-input-wrap input[type="number"] {
+      background: transparent;
+      color: var(--accent);
+      border: none;
+      padding: 0;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.82rem;
+      width: 66px;
+      text-align: right;
+      -moz-appearance: textfield;
+    }
+
+    .num-input-wrap input[type="number"]::-webkit-outer-spin-button,
+    .num-input-wrap input[type="number"]::-webkit-inner-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+
+    .num-input-wrap input[type="number"]:focus {
+      outline: none;
+    }
+
+    .num-input-wrap:focus-within {
+      border-color: var(--accent);
+    }
+
+    .unit-label {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.78rem;
+      color: var(--muted);
+      user-select: none;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    .coin-controls input[type="range"] {
+      accent-color: var(--gold);
+    }
+
+    input[type="number"],
+    select {
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px 8px;
+      font-size: 0.88rem;
+      width: 135px;
+      flex-shrink: 0;
+    }
+
+    .checkbox-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin: 8px 0;
+      font-size: 0.88rem;
+    }
+
+    .btn {
+      width: 100%;
+      padding: 11px 14px;
+      border: none;
+      border-radius: 10px;
+      font-weight: 600;
+      font-size: 0.95rem;
+      cursor: pointer;
+      transition: background 0.15s ease, opacity 0.15s ease;
+      margin-top: 6px;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #062033;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: var(--accent-hover);
+    }
+
+    .btn-gold {
+      background: var(--gold);
+      color: #1c1203;
+    }
+
+    .btn-gold:hover:not(:disabled) {
+      background: #d97706;
+    }
+
+    .btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .btn-secondary {
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 8px 12px;
+      font-size: 0.86rem;
+      border-radius: 8px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .btn-secondary:hover:not(:disabled) {
+      border-color: var(--accent);
+      background: rgba(56, 189, 248, 0.1);
+    }
+
+    .btn-secondary:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .previews {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 24px;
+    }
+
+    @media (max-width: 700px) {
+      .previews {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .stl-section {
+      margin-top: 24px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .stl-wrapper {
+      width: 100%;
+      max-width: 820px;
+    }
+
+    .canvas-box {
+      background: radial-gradient(circle at 50% 35%, #162238 0%, #090f1c 100%);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-height: 280px;
+      justify-content: center;
+    }
+
+    .canvas-box canvas.preview-2d {
+      max-width: 100%;
+      max-height: 360px;
+      border-radius: 6px;
+      display: block;
+    }
+
+    .stl-box {
+      min-height: 430px;
+    }
+
+    .view-3d-canvas {
+      width: 100%;
+      height: 410px;
+      max-height: none;
+      cursor: grab;
+      touch-action: none;
+      display: block;
+      border-radius: 6px;
+    }
+
+    .view-3d-canvas:active {
+      cursor: grabbing;
+    }
+
+    .hint {
+      font-size: 0.82rem;
+      color: var(--muted);
+      margin-top: 6px;
+    }
+
+    .status {
+      margin-top: 12px;
+      padding: 10px 12px;
+      border-radius: 8px;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      font-size: 0.86rem;
+      color: var(--text);
+      min-height: 42px;
+      word-break: break-word;
+    }
+
+    .status.ok {
+      border-color: rgba(34, 197, 94, 0.5);
+      color: #86efac;
+    }
+
+    .status.err {
+      border-color: rgba(248, 113, 113, 0.6);
+      color: #fca5a5;
+    }
+
+    .dropzone {
+      border: 2px dashed var(--border);
+      border-radius: 10px;
+      padding: 14px;
+      text-align: center;
+      margin-bottom: 10px;
+      background: var(--panel-2);
+      cursor: pointer;
+    }
+
+    .dropzone.dragover {
+      border-color: var(--accent);
+      background: rgba(56, 189, 248, 0.12);
+    }
+
+    .visually-hidden-file {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .file-picker-row {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 4px;
+    }
+
+    .file-choose-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 7px 14px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--panel);
+      color: var(--text);
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .file-choose-btn:hover {
+      border-color: var(--accent);
+      background: rgba(56, 189, 248, 0.12);
+    }
+
+    .file-name-empty {
+      font-size: 0.8rem;
+      color: var(--muted);
+      min-height: 18px;
+    }
+
+    .file-name-loaded {
+      font-size: 0.82rem;
+      color: #bae6fd;
+      font-weight: 600;
+      min-height: 18px;
+      word-break: break-all;
+    }
+
+    .under-upload-op {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      margin-bottom: 14px;
+    }
+
+    .op-switch-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-top: 6px;
+    }
+
+    .op-choice {
+      padding: 8px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--panel);
+      color: var(--text);
+      font-size: 0.84rem;
+      font-weight: 600;
+      cursor: pointer;
+      text-align: center;
+    }
+
+    .op-choice.active-lit {
+      border-color: var(--accent);
+      background: rgba(56, 189, 248, 0.18);
+      color: #e0f2fe;
+    }
+
+    .op-choice.active-coin {
+      border-color: var(--gold);
+      background: rgba(245, 158, 11, 0.18);
+      color: #fef3c7;
+    }
+
+    .extra-panel {
+      margin-top: 16px;
+      padding: 12px 14px;
+      border-radius: 10px;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+    }
+
+    .extra-panel h3 {
+      margin: 0 0 8px;
+      font-size: 0.9rem;
+      color: var(--accent);
+    }
+
+    .swatch-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 8px;
+    }
+
+    .swatch-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 8px;
+      border-radius: 6px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      font-size: 0.78rem;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+
+    .swatch-box {
+      width: 14px;
+      height: 14px;
+      border-radius: 3px;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      flex-shrink: 0;
+    }
+
+    .backing-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 10px;
+    }
+
+    .backing-preview-wrap {
+      margin-top: 10px;
+      display: flex;
+      justify-content: center;
+    }
+
+    .backing-preview-wrap canvas {
+      max-width: 100%;
+      max-height: 220px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+    }
+
+    @media print {
+      body * {
+        visibility: hidden;
+      }
+      #printArea, #printArea * {
+        visibility: visible;
+      }
+      #printArea {
+        position: fixed;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: #ffffff;
+        padding: 0;
+        margin: 0;
+      }
+      #printArea img {
+        max-width: 100%;
+        max-height: 100%;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>3D Litofán &amp; Érme Dombormű STL Stúdió</h1>
+      <p>Képből 3D nyomtatható átvilágítós litofán vagy kétoldalas dombormű érme / medál készítése</p>
+    </div>
+
+    <div style="display:flex; flex-wrap:wrap; align-items:center; gap:10px;">
+      <nav class="group-nav" aria-label="Műveleti oldal váltó">
+        <button type="button" id="pageTabLit" class="tab-btn active">1. Litofán generátor</button>
+        <button type="button" id="pageTabCoin" class="tab-btn">2. Érme / Medál dombormű</button>
+      </nav>
+      <div id="meshStats" class="val-badge">Kép betöltésére vár...</div>
+    </div>
+  </header>
+
+  <div class="container">
+    <aside class="card">
+      <div id="dropzone" class="dropzone">
+        <input type="file" id="imageInput" class="visually-hidden-file" accept="image/*" />
+        <div class="file-picker-row">
+          <button type="button" id="fileChooseBtn" class="file-choose-btn">Fájl kiválasztása</button>
+          <div id="selectedFileName" class="file-name-empty">Nincs fájl kiválasztva</div>
+        </div>
+        <div class="hint">Válassz képet (JPG, PNG, WEBP) vagy húzd ide</div>
+      </div>
+
+      <div class="under-upload-op">
+        <div class="param-row" style="margin-bottom:2px;">
+          <span class="label-with-info">
+            <label style="font-weight:600; font-size:0.86rem;">Műveleti mód (kép alatt)</label>
+            <span class="info-wrap" data-info="Válaszd ki, hogy átvilágítós litofánt vagy kétoldalas kör alakú dombormű érmét / medált szeretnél készíteni." data-rec="Litofán (STL) vagy Érme / Medál (STL) a cél szerint"></span>
+          </span>
+          <span class="val-badge" id="activeOpBadge">Litofán</span>
+        </div>
+        <div class="op-switch-row">
+          <button type="button" id="opChoiceLit" class="op-choice active-lit">Litofán (STL)</button>
+          <button type="button" id="opChoiceCoin" class="op-choice">Érme / Medál (STL)</button>
+        </div>
+      </div>
+
+      <div id="litControls">
+        <h2 style="margin-top:0;">1. Méretek és vastagság (mm)</h2>
+
+        <div class="param-group">
+          <div class="param-row">
+            <span class="label-with-info">
+              <label for="widthMm">Szélesség (mm)</label>
+              <span class="info-wrap" data-info="A litofán képmezőjének vízszintes mérete milliméterben (a keret ezen felül adódik hozzá)." data-rec="100 mm"></span>
+            </span>
+            <input type="number" id="widthMm" value="100" min="15" max="300" step="1" />
+          </div>
+        </div>
+
+        <div class="param-group">
+          <div class="param-row">
+            <span class="label-with-info">
+              <label for="heightMm">Magasság (mm)</label>
+              <span class="info-wrap" data-info="A litofán képmezőjének függőleges mérete milliméterben." data-rec="75 mm (vagy képarány szerint automatikus)"></span>
+            </span>
+            <input type="number" id="heightMm" value="75" min="15" max="300" step="1" />
+          </div>
+          <div class="checkbox-row">
+            <input type="checkbox" id="lockAspect" checked />
+            <label for="lockAspect">Képarány megtartása</label>
+            <span class="info-wrap" data-info="Megakadályozza a kép torzulását: a szélesség vagy magasság átírásakor automatikusan arányosan igazítja a másik oldalt." data-rec="Bejelölve (aktív)"></span>
+          </div>
+        </div>
+
+        <div class="param-group">
+          <div class="param-row">
+            <span class="label-with-info">
+              <label for="minThick">Legvékonyabb rész (fényes rész, mm)</label>
+              <span class="info-wrap" data-info="Itt engedi át legjobban a fényt a litofán. Túl vékony értéknél sérülékeny vagy lyukacsos lehet." data-rec="0.80 mm"></span>
+            </span>
+            <span class="num-input-wrap">
+              <input type="number" id="minThickNum" min="0.4" max="2.5" step="0.05" value="0.80" aria-label="Legvékonyabb rész (mm)" />
+              <span class="unit-label">mm</span>
+            </span>
+          </div>
+          <input type="range" id="minThick" min="0.4" max="2.5" step="0.05" value="0.8" />
+        </div>
+
+        <div class="param-group">
+          <div class="param-row">
+            <span class="label-with-info">
+              <label for="maxThick">Legvastagabb rész (sötét rész, mm)</label>
+              <span class="info-wrap" data-info="Itt szűri legjobban a fényt a modell, így ezek lesznek a sötétebb árnyékok átvilágításkor." data-rec="3.20 mm"></span>
+            </span>
+            <span class="num-input-wrap">
+              <input type="number" id="maxThickNum" min="1.2" max="8.0" step="0.1" value="3.20" aria-label="Legvastagabb rész (mm)" />
+              <span class="unit-label">mm</span>
+            </span>
+          </div>
+          <input type="range" id="maxThick" min="1.2" max="8.0" step="0.1" value="3.2" />
+        </div>
+
+        <div class="param-group">
+          <div class="param-row">
+            <span class="label-with-info">
+              <label for="borderMm">Keretszélesség (mm)</label>
+              <span class="info-wrap" data-info="A kép külső pereme körül futó merevítő keret szélessége. 0 mm esetén nincs külön perem." data-rec="3.0 mm"></span>
+            </span>
+            <span class="num-input-wrap">
+              <input type="number" id="borderMmNum" min="0" max="15" step="0.5" value="3.0" aria-label="Keretszélesség (mm)" />
+              <span class="unit-label">mm</span>
+            </span>
+          </div>
+          <input type="range" id="borderMm" min="0" max="15" step="0.5" value="3.0" />
+        </div>
+
+        <div class="param-group">
+          <div class="param-row">
+            <span class="label-with-info">
+              <label for="borderHeightMm">Keret vastagsága (mm)</label>
+              <span class="info-wrap" data-info="A külső perem Z-magassága. Stabilabb tartást és szebb keretezést ad a vékony litofán lapnak." data-rec="3.6 mm"></span>
+            </span>
+            <span class="num-input-wrap">
+              <input type="number" id="borderHeightMmNum" min="1.0" max="10.0" step="0.2" value="3.6" aria-label="Keret vastagsága (mm)" />
+              <span class="unit-label">mm</span>
+            </span>
+          </div>
+          <input type="range" id="borderHeightMm" min="1.0" max="10.0" step="0.2" value="3.6" />
+        </div>
+
+        <h2>2. Litofán optika és pozícionálás</h2>
+
+        <div class="param-group">
+          <div class="param-row">
+            <span class="label-with-info">
+              <label for="colorMode">Litofán színmód</label>
+              <span class="info-wrap" data-info="Fekete-fehér: klasszikus egyszínű litofán. Színes: színminta-paletta. Színes háttér nyomtatása: tükrözött hátoldali nyomat készítése." data-rec="Fekete-fehér"></span>
+            </span>
+            <select id="colorMode">
+              <option value="bw" selected>Fekete-fehér</option>
+              <option value="color">Színes</option>
+              <option value="color_bg">Színes háttér nyomtatása</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="param-group">
+          <div class="param-row">
+            <span class="label-with-info">
+              <label for="reliefMode">Fényáteresztés módja</label>
+              <span class="info-wrap" data-info="Standard módnál a világos képrészletek vékonyabbak (több fényt engednek át), az invertált mód megfordítja ezt." data-rec="Standard (világos = vékony)"></span>
+            </span>
+            <select id="reliefMode">
+              <option value="standard" selected>Standard (világos = vékony)</option>
+              <option value="inverted">Invertált (világos = vastag)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="param-group">
+          <div class="param-row">
+            <span class="label-with-info">
+              <label for="imgOffsetX">Kép eltolása (X)</label>
+              <span class="info-wrap" data-info="A kép vízszintes középpontját tolja el balra vagy jobbra a kereten belül százalékban." data-rec="0 %"></span>
+            </span>
+            <span class="num-input-wrap">
+              <input type="number" id="imgOffsetXNum" min="-50" max="50" step="1" value="0" aria-label="Kép eltolása (X)" />
+              <span class="unit-label">%</span>
+            </span>
+          </div>
+          <input type="range" id="imgOffsetX" min="-50" max="50" step="1" value="0" />
+        </div>
+
+        <div class="param-group">
+          <div class="param-row">
+            <span class="label-with-info">
+              <label for="imgOffsetY">Kép eltolása (Y)</label>
+              <span class="info-wrap" data-info="A kép függőleges középpontját tolja el le vagy fel a kereten belül százalékban." data-rec="0 %"></span>
+            </span>
+            <span class="num-input-wrap">
+              <input type="number" id="imgOffsetYNum" min="-50" max="50" step="1" value="0" aria-label="Kép eltolása (Y)" />
+              <span class="unit-label">%</span>
+            </span>
+          </div>
+          <input type="range" id="imgOffsetY" min="-50" max="50" step="1" value="0" />
+        </div>
+
+        <div class="param-group">
+          <div class="param-row">
+            <span class="label-with-info">
+              <label for="imgZoom">Kép közelítése (nagyítás)</label>
+              <span class="info-wrap" data-info="Belenagyít a képbe (100% = teljes kép, magasabb érték = ráközelítés egy részletre az X/Y eltolással kombinálva)." data-rec="100 %"></span>
+            </span>
+            <span class="num-input-wrap">
+              <input type="number" id="imgZoomNum" min="100" max="300" step="5" value="100" aria-label="Kép közelítése (nagyítás)" />
+              <span class="unit-label">%</span>
+            </span>
+          </div>
+          <input type="range" id="imgZoom" min="100" max="300" step="5" value="100" />
+        </div>
+
+        <div class="param-group">
+          <div class="param-row">
+            <span class="label-with-info">
+              <label for="gamma">Gamma korrekció</label>
+              <span class="info-wrap" data-info="A középtónusok fényesség-átmenetét görbíti. 1.0 alatt kiemeli a sötét részleteket, 1.0 felett világosít." data-rec="1.00"></span>
+            </span>
+            <span class="num-input-wrap">
+              <input type="number" id="gammaNum" min="0.3" max="2.5" step="0.05" value="1.00" aria-label="Gamma korrekció" />
+            </span>
+          </div>
+          <input type="range" id="gamma" min="0.3" max="2.5" step="0.05" value="1.0" />
+        </div>
+
+        <div class="param-group">
+          <div class="param-row">
+            <span class="label-with-info">
+              <label for="contrast">Kontraszt erősítés</label>
+              <span class="info-wrap" data-info="Növeli vagy csökkenti a világos és sötét részek közötti magasságkülönbséget." data-rec="1.00"></span>
+            </span>
+            <span class="num-input-wrap">
+              <input type="number" id="contrastNum" min="0.5" max="2.0" step="0.05" value="1.00" aria-label="Kontraszt erősítés" />
+            </span>
+          </div>
+          <input type="range" id="contrast" min="0.5" max="2.0" step="0.05" value="1.0" />
+        </div>
+
+        <div class="param-group">
+          <div class="param-row">
+            <span class="label-with-info">
+              <label for="smoothRadius">Simítás (pixel)</label>
+              <span class="info-wrap" data-info="Csökkenti a pixeles lépcsőzetességet és a fotózaj okozta apró hibákat a 3D felületen." data-rec="1.00 px"></span>
+            </span>
+            <span class="num-input-wrap">
+              <input type="number" id="smoothRadiusNum" min="0" max="4" step="0.25" value="1.00" aria-label="Simítás (pixel)" />
+              <span class="unit-label">px</span>
+            </span>
+          </div>
+          <input type="range" id="smoothRadius" min="0" max="4" step="0.25" value="1.0" />
+        </div>
+
+        <div class="checkbox-row">
+          <input type="checkbox" id="mirrorX" />
+          <label for="mirrorX">Vízszintes tükrözés (hátulról nézett litofánhoz)</label>
+          <span class="info-wrap" data-info="Ha a litofánt a hátoldaláról fogod nézni vagy hátulra ragasztasz színes képet, vízszintesen tükrözi a domborművet." data-rec="Kikapcsolva (elölnézethez)"></span>
+        </div>
+
+        <h2>3. Hálófelbontás és forma</h2>
+
+        <div class="param-group">
+          <div class="param-row">
+            <span class="label-with-info">
+              <label for="shapeOutline">Alakzat</label>
+              <span class="info-wrap" data-info="A litofán külső körvonalának geometrikus formája." data-rec="Négyzet / Téglalap"></span>
+            </span>
+            <select id="shapeOutline">
+              <option value="rect" selected>Négyzet / Téglalap</option>
+              <option value="circle">Kör</option>
+              <option value="triangle">Háromszög</option>
+              <option value="parallelogram">Paralelogramma</option>
+              <option value="hexagon">Hatszög</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="param-group">
+          <div class="param-row">
+            <span class="label-with-info">
+              <label for="gridCols">Háló felbontása (oszlopok)</label>
+              <span class="info-wrap" data-info="Megadja, hány mintavételi oszlopból álljon az STL 3D háló. Nagyobb érték finomabb, de nagyobb STL fájlt ad." data-rec="220"></span>
+            </span>
+            <span class="num-input-wrap">
+              <input type="number" id="gridColsNum" min="80" max="420" step="10" value="220" aria-label="Háló felbontása (oszlopok)" />
+            </span>
+          </div>
+          <input type="range" id="gridCols" min="80" max="420" step="10" value="220" />
+          <div class="hint">Magasabb érték = szebb STL részlet, nagyobb fájl</div>
+        </div>
+
+        <div class="param-group">
+          <div class="param-row">
+            <span class="label-with-info">
+              <label for="shapeMode">Forma</label>
+              <span class="info-wrap" data-info="Síklapos lap vagy hengeresen ívelt forma (pl. lámpabúra / álló képhez)." data-rec="Síklapos litofán"></span>
+            </span>
+            <select id="shapeMode">
+              <option value="flat" selected>Síklapos litofán</option>
+              <option value="curved">Ívelt litofán (hengeres ív)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="param-group" id="curveGroup" style="display: none;">
+          <div class="param-row">
+            <span class="label-with-info">
+              <label for="curveAngle">Ívszög (fok)</label>
+              <span class="info-wrap" data-info="Az ívelt litofán hajlítási szöge fokokban (nagyobb szög erősebb ívet eredményez)." data-rec="60 °"></span>
+            </span>
+            <span class="num-input-wrap">
+              <input type="number" id="curveAngleNum" min="15" max="150" step="5" value="60" aria-label="Ívszög (fok)" />
+              <span class="unit-label">°</span>
+            </span>
+          </div>
+          <input type="range" id="curveAngle" min="15" max="150" step="5" value="60" />
+        </div>
+
+        <button id="generateBtn" class="btn btn-primary" disabled>Litofán STL generálása és letöltése</button>
+      </div>
+
+      <div id="coinControls" class="coin-controls" style="display:none;">
+        <h2 class="coin-title" style="margin-top:0;">1. Érme / Medál méretei</h2>
+
+        <div class="param-group">
+          <div class="param-row">
+            <span class="label-with-info">
+              <label for="coinDiameter">Átmérő (diameter_mm)</label>
+              <span class="info-wrap" data-info="Az érme vagy medál teljes külső átmérője milliméterben." data-rec="60.0 mm"></span>
+            </span>
+            <span class="num-input-wrap">
+              <input type="number" id="coinDiameterNum" min="20" max="160" step="1" value="60.0" />
+              <span class="unit-label">mm</span>
+            </span>
+          </div>
+          <input type="range" id="coinDiameter" min="20" max="160" step="1" value="60" />
+        </div>
+
+        <div class="param-group">
+          <div class="param-row">
+            <span class="label-with-info">
+              <label for="coinBaseThick">Alaplap vastagság (base_thickness_mm)</label>
+              <span class="info-wrap" data-info="A központi mag vastagsága milliméterben az elülső és hátulsó dombormű között." data-rec="2.40 mm"></span>
+            </span>
+            <span class="num-input-wrap">
+              <input type="number" id="coinBaseThickNum" min="0.8" max="8.0" step="0.1" value="2.40" />
+              <span class="unit-label">mm</span>
+            </span>
+          </div>
+          <input type="range" id="coinBaseThick" min="0.8" max="8.0" step="0.1" value="2.4" />
+        </div>
+
+        <div class="param-group">
+          <div class="param-row">
+            <span class="label-with-info">
+              <label for="coinReliefDepth">Dombormű kiemelkedés (relief_depth_mm)</label>
+              <span class="info-wrap" data-info="A dombormű maximális kiemelkedése oldalanként (+Z és -Z irányban) milliméterben." data-rec="1.80 mm"></span>
+            </span>
+            <span class="num-input-wrap">
+              <input type="number" id="coinReliefDepthNum" min="0.2" max="5.0" step="0.1" value="1.80" />
+              <span class="unit-label">mm</span>
+            </span>
+          </div>
+          <input type="range" id="coinReliefDepth" min="0.2" max="5.0" step="0.1" value="1.8" />
+        </div>
+
+        <div class="param-group">
+          <div class="param-row">
+            <span class="label-with-info">
+              <label for="coinResolution">Háló felbontás (resolution)</label>
+              <span class="info-wrap" data-info="A kör alakú rács felbontása. Magasabb érték részletesebb domborművet ad, de lassabb generálással jár." data-rec="180"></span>
+            </span>
+            <span class="num-input-wrap">
+              <input type="number" id="coinResolutionNum" min="90" max="320" step="10" value="180" />
+            </span>
+          </div>
+          <input type="range" id="coinResolution" min="90" max="320" step="10" value="180" />
+          <div class="hint">140–240 gyors és részletes STL-t ad.</div>
+        </div>
+
+        <h2 class="coin-title">2. Margó, szegélygyűrű és dombormű</h2>
+
+        <div class="param-group">
+          <div class="param-row">
+            <span class="label-with-info">
+              <label for="coinMarginFactor">Kép arány / margó (margin_factor)</label>
+              <span class="info-wrap" data-info="A kép arányos méretezése a körön belül (pl. 0.82 = a hosszabb oldal a felbontás 82%-a, körben margóval)." data-rec="0.82"></span>
+            </span>
+            <span class="num-input-wrap">
+              <input type="number" id="coinMarginFactorNum" min="0.40" max="1.00" step="0.02" value="0.82" />
+            </span>
+          </div>
+          <input type="range" id="coinMarginFactor" min="0.40" max="1.00" step="0.02" value="0.82" />
+        </div>
+
+        <div class="param-group">
+          <div class="param-row">
+            <span class="label-with-info">
+              <label for="coinRimInner">Szegély belső sugár (rim_inner_radius)</label>
+              <span class="info-wrap" data-info="A körkörös szegélygyűrű belső határa normalizált sugárban (0.0–1.0). Ezzel állítható a perem szélessége." data-rec="0.80"></span>
+            </span>
+            <span class="num-input-wrap">
+              <input type="number" id="coinRimInnerNum" min="0.50" max="0.98" step="0.01" value="0.80" />
+            </span>
+          </div>
+          <input type="range" id="coinRimInner" min="0.50" max="0.98" step="0.01" value="0.80" />
+        </div>
+
+        <div class="param-group">
+          <div class="param-row">
+            <span class="label-with-info">
+              <label for="coinRimOuter">Szegély külső sugár (rim_outer_radius)</label>
+              <span class="info-wrap" data-info="A körkörös szegélygyűrű külső határa normalizált sugárban (legfeljebb 1.00, az érme széléig)." data-rec="0.99"></span>
+            </span>
+            <span class="num-input-wrap">
+              <input type="number" id="coinRimOuterNum" min="0.60" max="1.00" step="0.01" value="0.99" />
+            </span>
+          </div>
+          <input type="range" id="coinRimOuter" min="0.60" max="1.00" step="0.01" value="0.99" />
+        </div>
+
+        <div class="param-group">
+          <div class="param-row">
+            <span class="label-with-info">
+              <label for="coinRimBoost">Szegély kiemelés (rim_height_boost)</label>
+              <span class="info-wrap" data-info="A szegélygyűrű minimális kiemelkedési szintje a normalizált magasságtartományban (0.0–1.2)." data-rec="0.72"></span>
+            </span>
+            <span class="num-input-wrap">
+              <input type="number" id="coinRimBoostNum" min="0.00" max="1.20" step="0.02" value="0.72" />
+            </span>
+          </div>
+          <input type="range" id="coinRimBoost" min="0.00" max="1.20" step="0.02" value="0.72" />
+        </div>
+
+        <div class="param-group">
+          <div class="param-row">
+            <span class="label-with-info">
+              <label for="coinReliefSign">Dombormű irány</label>
+              <span class="info-wrap" data-info="Domború: a világos tónusok emelkednek ki. Vésett / invertált: a sötét tónusok emelkednek ki." data-rec="Domború (világos = kiemelkedő)"></span>
+            </span>
+            <select id="coinReliefSign">
+              <option value="raised" selected>Domború (világos = kiemelkedő)</option>
+              <option value="engraved">Vésett / invertált (sötét = kiemelkedő)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="checkbox-row">
+          <input type="checkbox" id="coinMirrorBack" />
+          <label for="coinMirrorBack">Hátoldali dombormű vízszintes tükrözése</label>
+          <span class="info-wrap" data-info="Vízszintesen megfordítja a hátoldali (-Z) domborművet, így megfordítva kézben tartva is jól olvasható/nézhető marad." data-rec="Kikapcsolva"></span>
+        </div>
+
+        <button id="generateCoinBtn" class="btn btn-gold" disabled>Érme / Medál STL generálása és letöltése</button>
+      </div>
+
+      <div id="statusBox" class="status">Tölts be egy képet a kezdéshez.</div>
+    </aside>
+
+    <main id="litPage" class="card">
+      <h2>Élő előnézet — Litofán</h2>
+      <div class="previews">
+        <div>
+          <div class="param-row">
+            <label>Szimulált átvilágítási kép</label>
+            <span class="val-badge">Háttérfénykép</span>
+          </div>
+          <div class="canvas-box">
+            <canvas id="litCanvas" class="preview-2d"></canvas>
+          </div>
+          <div class="hint">Közelítő kép arról, hogyan engedi át a fényt a nyomtatott litofán.</div>
+        </div>
+
+        <div>
+          <div class="param-row">
+            <label>Feldolgozott magasságtérkép</label>
+            <span class="val-badge" id="thickRangeBadge">0.80–3.20 mm</span>
+          </div>
+          <div class="canvas-box">
+            <canvas id="heightCanvas" class="preview-2d"></canvas>
+          </div>
+          <div class="hint" id="heightHint">Világosabb = nagyobb Z magasság (a kiválasztott mód szerint).</div>
+        </div>
+      </div>
+
+      <div id="colorPalettePanel" class="extra-panel" style="display: none;">
+        <h3>Színes mód — Szükséges színek</h3>
+        <div class="hint">A kép fő tónusai és a színes litofán / szűrőréteghez javasolt fő színek:</div>
+        <div id="colorSwatches" class="swatch-list"></div>
+      </div>
+
+      <div id="colorBgPanel" class="extra-panel" style="display: none;">
+        <h3>Színes háttér nyomtatása (tükrözött hátoldali kép)</h3>
+        <div class="hint">A hátoldali illesztéshez tükrözött színes kép — letölthető vagy azonnal nyomtatható.</div>
+        <div class="backing-actions">
+          <button type="button" id="downloadBackingBtn" class="btn-secondary" disabled>Színes kép letöltése (PNG)</button>
+          <button type="button" id="printBackingBtn" class="btn-secondary" disabled>Azonnali nyomtatás</button>
+        </div>
+        <div class="backing-preview-wrap">
+          <canvas id="backingCanvas"></canvas>
+        </div>
+      </div>
+
+      <div class="stl-section">
+        <div class="stl-wrapper">
+          <div class="param-row">
+            <label>3D STL minta (forgatható)</label>
+            <span class="val-badge" id="borderInfoBadge">Keret: 3.0 / 3.6 mm</span>
+          </div>
+          <div class="canvas-box stl-box">
+            <canvas id="stlCanvas" class="view-3d-canvas" width="760" height="410"></canvas>
+          </div>
+          <div class="hint">Húzd az egérrel a forgatáshoz, görgővel a nagyításhoz.</div>
+        </div>
+      </div>
+
+      <div class="hint" style="margin-top: 14px;">
+        <strong>Nyomtatási tipp:</strong> Litofánt érdemes élére állítva (a hosszabb éllel az ágyon), kis rétegmagassággal (0.12–0.16 mm), 100% kitöltéssel és világos (fehér / natúr) PLA-val nyomtatni.
+      </div>
+    </main>
+
+    <main id="coinPage" class="card" style="display:none;">
+      <h2 class="coin-title">Élő előnézet — Kétoldalas Érme / Medál Dombormű</h2>
+      <div class="previews">
+        <div>
+          <div class="param-row">
+            <label>Kiegyenlített dombormű térkép (height_norm)</label>
+            <span class="val-badge" id="coinReliefBadge">1.80 mm / oldal</span>
+          </div>
+          <div class="canvas-box">
+            <canvas id="coinReliefCanvas" class="preview-2d"></canvas>
+          </div>
+          <div class="hint">Gradiens-kiegyenlített dombormű + szegélygyűrű normalizált magasságtérképe.</div>
+        </div>
+
+        <div>
+          <div class="param-row">
+            <label>Kör alakú medál illesztés (canvas + maszk)</label>
+            <span class="val-badge" id="coinDimBadge">Ø 60.0 mm</span>
+          </div>
+          <div class="canvas-box">
+            <canvas id="coinMaskCanvas" class="preview-2d"></canvas>
+          </div>
+          <div class="hint">A belső margóval illesztett kép és a kör alakú medál maszkja.</div>
+        </div>
+      </div>
+
+      <div class="stl-section">
+        <div class="stl-wrapper">
+          <div class="param-row">
+            <label>3D Kétoldalas Érme / Medál STL minta (forgatható)</label>
+            <span class="val-badge" id="coinStatsBadge">Vízhatlan ±Z háló</span>
+          </div>
+          <div class="canvas-box stl-box">
+            <canvas id="coin3dCanvas" class="view-3d-canvas" width="760" height="410"></canvas>
+          </div>
+          <div class="hint">Húzd az egérrel a forgatáshoz, görgővel a nagyításhoz.</div>
+        </div>
+      </div>
+
+      <div class="hint" style="margin-top: 14px;">
+        <strong>Nyomtatási tipp:</strong> Érmékhez és medálokhoz finom rétegmagasság (0.08–0.12 mm), alacsony nyomtatási sebesség és selyem/metál vagy magas részletességű PLA/gyanta ajánlott.
+      </div>
+    </main>
+  </div>
+
+  <div id="printArea" aria-hidden="true"></div>
+
+  <script>
+    ['dragenter', 'dragover', 'dragleave', 'drop'].forEach((eventName) => {
+      window.addEventListener(eventName, (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+      }, false);
+      document.addEventListener(eventName, (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+      }, false);
+    });
+
+    const els = {
+      pageTabLit: document.getElementById('pageTabLit'),
+      pageTabCoin: document.getElementById('pageTabCoin'),
+      opChoiceLit: document.getElementById('opChoiceLit'),
+      opChoiceCoin: document.getElementById('opChoiceCoin'),
+      activeOpBadge: document.getElementById('activeOpBadge'),
+      litControls: document.getElementById('litControls'),
+      coinControls: document.getElementById('coinControls'),
+      litPage: document.getElementById('litPage'),
+      coinPage: document.getElementById('coinPage'),
+
+      imageInput: document.getElementById('imageInput'),
+      fileChooseBtn: document.getElementById('fileChooseBtn'),
+      selectedFileName: document.getElementById('selectedFileName'),
+      dropzone: document.getElementById('dropzone'),
+      widthMm: document.getElementById('widthMm'),
+      heightMm: document.getElementById('heightMm'),
+      lockAspect: document.getElementById('lockAspect'),
+      minThick: document.getElementById('minThick'),
+      maxThick: document.getElementById('maxThick'),
+      borderMm: document.getElementById('borderMm'),
+      borderHeightMm: document.getElementById('borderHeightMm'),
+      colorMode: document.getElementById('colorMode'),
+      reliefMode: document.getElementById('reliefMode'),
+      imgOffsetX: document.getElementById('imgOffsetX'),
+      imgOffsetY: document.getElementById('imgOffsetY'),
+      imgZoom: document.getElementById('imgZoom'),
+      gamma: document.getElementById('gamma'),
+      contrast: document.getElementById('contrast'),
+      smoothRadius: document.getElementById('smoothRadius'),
+      mirrorX: document.getElementById('mirrorX'),
+      shapeOutline: document.getElementById('shapeOutline'),
+      gridCols: document.getElementById('gridCols'),
+      shapeMode: document.getElementById('shapeMode'),
+      curveGroup: document.getElementById('curveGroup'),
+      curveAngle: document.getElementById('curveAngle'),
+      generateBtn: document.getElementById('generateBtn'),
+
+      coinDiameter: document.getElementById('coinDiameter'),
+      coinBaseThick: document.getElementById('coinBaseThick'),
+      coinReliefDepth: document.getElementById('coinReliefDepth'),
+      coinResolution: document.getElementById('coinResolution'),
+      coinMarginFactor: document.getElementById('coinMarginFactor'),
+      coinRimInner: document.getElementById('coinRimInner'),
+      coinRimOuter: document.getElementById('coinRimOuter'),
+      coinRimBoost: document.getElementById('coinRimBoost'),
+      coinReliefSign: document.getElementById('coinReliefSign'),
+      coinMirrorBack: document.getElementById('coinMirrorBack'),
+      generateCoinBtn: document.getElementById('generateCoinBtn'),
+
+      statusBox: document.getElementById('statusBox'),
+      meshStats: document.getElementById('meshStats'),
+      heightCanvas: document.getElementById('heightCanvas'),
+      litCanvas: document.getElementById('litCanvas'),
+      stlCanvas: document.getElementById('stlCanvas'),
+      thickRangeBadge: document.getElementById('thickRangeBadge'),
+      heightHint: document.getElementById('heightHint'),
+      borderInfoBadge: document.getElementById('borderInfoBadge'),
+      colorPalettePanel: document.getElementById('colorPalettePanel'),
+      colorSwatches: document.getElementById('colorSwatches'),
+      colorBgPanel: document.getElementById('colorBgPanel'),
+      backingCanvas: document.getElementById('backingCanvas'),
+      downloadBackingBtn: document.getElementById('downloadBackingBtn'),
+      printBackingBtn: document.getElementById('printBackingBtn'),
+      printArea: document.getElementById('printArea'),
+
+      coinReliefCanvas: document.getElementById('coinReliefCanvas'),
+      coinMaskCanvas: document.getElementById('coinMaskCanvas'),
+      coin3dCanvas: document.getElementById('coin3dCanvas'),
+      coinReliefBadge: document.getElementById('coinReliefBadge'),
+      coinDimBadge: document.getElementById('coinDimBadge'),
+      coinStatsBadge: document.getElementById('coinStatsBadge'),
+    };
+
+    const sliderNumPairs = [
+      { range: els.minThick, num: document.getElementById('minThickNum'), decimals: 2 },
+      { range: els.maxThick, num: document.getElementById('maxThickNum'), decimals: 2 },
+      { range: els.borderMm, num: document.getElementById('borderMmNum'), decimals: 1 },
+      { range: els.borderHeightMm, num: document.getElementById('borderHeightMmNum'), decimals: 1 },
+      { range: els.imgOffsetX, num: document.getElementById('imgOffsetXNum'), decimals: 0 },
+      { range: els.imgOffsetY, num: document.getElementById('imgOffsetYNum'), decimals: 0 },
+      { range: els.imgZoom, num: document.getElementById('imgZoomNum'), decimals: 0 },
+      { range: els.gamma, num: document.getElementById('gammaNum'), decimals: 2 },
+      { range: els.contrast, num: document.getElementById('contrastNum'), decimals: 2 },
+      { range: els.smoothRadius, num: document.getElementById('smoothRadiusNum'), decimals: 2 },
+      { range: els.gridCols, num: document.getElementById('gridColsNum'), decimals: 0 },
+      { range: els.curveAngle, num: document.getElementById('curveAngleNum'), decimals: 0 },
+
+      { range: els.coinDiameter, num: document.getElementById('coinDiameterNum'), decimals: 1 },
+      { range: els.coinBaseThick, num: document.getElementById('coinBaseThickNum'), decimals: 2 },
+      { range: els.coinReliefDepth, num: document.getElementById('coinReliefDepthNum'), decimals: 2 },
+      { range: els.coinResolution, num: document.getElementById('coinResolutionNum'), decimals: 0 },
+      { range: els.coinMarginFactor, num: document.getElementById('coinMarginFactorNum'), decimals: 2 },
+      { range: els.coinRimInner, num: document.getElementById('coinRimInnerNum'), decimals: 2 },
+      { range: els.coinRimOuter, num: document.getElementById('coinRimOuterNum'), decimals: 2 },
+      { range: els.coinRimBoost, num: document.getElementById('coinRimBoostNum'), decimals: 2 },
+    ];
+
+    let loadedImage = null;
+    let sourceFileName = '';
+    let currentOperation = 'lit';
+    let rafId = null;
+
+    const cam = {
+      rotX: -0.58,
+      rotY: 0.45,
+      zoom: 1.05,
+      dragging: false,
+      lastX: 0,
+      lastY: 0,
+    };
+    let previewMesh = null;
+    let coinPreviewMesh = null;
+
+    function applyRecommendedDefaultsOnLoad(img) {
+      els.widthMm.value = '100';
+      els.lockAspect.checked = true;
+      const ratio = img.naturalHeight / img.naturalWidth;
+      els.heightMm.value = String(Math.max(15, Math.round(100 * ratio * 10) / 10));
+
+      els.minThick.value = '0.8';
+      els.maxThick.value = '3.2';
+      els.borderMm.value = '3.0';
+      els.borderHeightMm.value = '3.6';
+      els.colorMode.value = 'bw';
+      els.reliefMode.value = 'standard';
+      els.imgOffsetX.value = '0';
+      els.imgOffsetY.value = '0';
+      els.imgZoom.value = '100';
+      els.gamma.value = '1.0';
+      els.contrast.value = '1.0';
+      els.smoothRadius.value = '1.0';
+      els.mirrorX.checked = false;
+      els.shapeOutline.value = 'rect';
+      els.gridCols.value = '220';
+      els.shapeMode.value = 'flat';
+      els.curveAngle.value = '60';
+
+      els.coinDiameter.value = '60';
+      els.coinBaseThick.value = '2.4';
+      els.coinReliefDepth.value = '1.8';
+      els.coinResolution.value = '180';
+      els.coinMarginFactor.value = '0.82';
+      els.coinRimInner.value = '0.80';
+      els.coinRimOuter.value = '0.99';
+      els.coinRimBoost.value = '0.72';
+      els.coinReliefSign.value = 'raised';
+      els.coinMirrorBack.checked = false;
+
+      sliderNumPairs.forEach((pair) => {
+        pair.num.value = formatPairNum(parseFloat(pair.range.value), pair.decimals);
+      });
+    }
+
+    function initInfoIcons() {
+      const wraps = document.querySelectorAll('.info-wrap');
+      wraps.forEach((wrap) => {
+        const desc = wrap.getAttribute('data-info') || '';
+        const rec = wrap.getAttribute('data-rec') || '';
+
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'info-btn';
+        btn.setAttribute('aria-label', 'Beállítás információ és ajánlott érték');
+        btn.setAttribute('aria-expanded', 'false');
+        btn.textContent = 'i';
+
+        const pop = document.createElement('div');
+        pop.className = 'info-popover';
+        pop.setAttribute('role', 'tooltip');
+        pop.innerHTML = `<div>${desc}</div>${rec ? `<div class="info-rec">Ajánlott: ${rec}</div>` : ''}`;
+
+        wrap.appendChild(btn);
+        wrap.appendChild(pop);
+
+        btn.addEventListener('click', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          const alreadyOpen = wrap.classList.contains('is-open');
+          closeAllInfoPopovers();
+          if (!alreadyOpen) {
+            wrap.classList.add('is-open');
+            btn.setAttribute('aria-expanded', 'true');
+          }
+        });
+      });
+
+      document.addEventListener('click', (e) => {
+        if (!e.target.closest('.info-wrap')) closeAllInfoPopovers();
+      });
+
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') closeAllInfoPopovers();
+      });
+    }
+
+    function closeAllInfoPopovers() {
+      document.querySelectorAll('.info-wrap.is-open').forEach((w) => {
+        w.classList.remove('is-open');
+        const b = w.querySelector('.info-btn');
+        if (b) b.setAttribute('aria-expanded', 'false');
+      });
+    }
+
+    function setOperation(op) {
+      currentOperation = op === 'coin' ? 'coin' : 'lit';
+      const isCoin = currentOperation === 'coin';
+
+      els.activeOpBadge.textContent = isCoin ? 'Érme / Medál' : 'Litofán';
+      els.opChoiceLit.classList.toggle('active-lit', !isCoin);
+      els.opChoiceCoin.classList.toggle('active-coin', isCoin);
+
+      els.pageTabLit.classList.toggle('active', !isCoin);
+      els.pageTabLit.classList.remove('coin-tab');
+      els.pageTabCoin.classList.toggle('active', isCoin);
+      els.pageTabCoin.classList.toggle('coin-tab', isCoin);
+
+      els.litControls.style.display = isCoin ? 'none' : 'block';
+      els.coinControls.style.display = isCoin ? 'block' : 'none';
+      els.litPage.style.display = isCoin ? 'none' : 'block';
+      els.coinPage.style.display = isCoin ? 'block' : 'none';
+
+      renderActiveView();
+    }
+
+    function distToSegmentSq(px, py, ax, ay, bx, by) {
+      const vx = bx - ax;
+      const vy = by - ay;
+      const wx = px - ax;
+      const wy = py - ay;
+      const lenSq = vx * vx + vy * vy;
+      let t = lenSq > 1e-9 ? (wx * vx + wy * vy) / lenSq : 0;
+      t = Math.max(0, Math.min(1, t));
+      const dx = px - (ax + t * vx);
+      const dy = py - (ay + t * vy);
+      return dx * dx + dy * dy;
+    }
+
+    function distToPolygon(px, py, poly) {
+      let inside = false;
+      let minDistSq = Infinity;
+      for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+        const [xi, yi] = poly[i];
+        const [xj, yj] = poly[j];
+        const dy = yj - yi;
+        const intersect = ((yi > py) !== (yj > py)) &&
+          (px < ((xj - xi) * (py - yi)) / (Math.abs(dy) < 1e-12 ? (dy >= 0 ? 1e-12 : -1e-12) : dy) + xi);
+        if (intersect) inside = !inside;
+        const dSq = distToSegmentSq(px, py, xi, yi, xj, yj);
+        if (dSq < minDistSq) minDistSq = dSq;
+      }
+      const d = Math.sqrt(minDistSq);
+      return inside ? -d : d;
+    }
+
+    function getShapePolygonMm(w, h, outline) {
+      const hw = w / 2;
+      const hh = h / 2;
+      if (outline === 'triangle') return [[-hw, -hh], [hw, -hh], [0, hh]];
+      if (outline === 'parallelogram') {
+        const skew = w * 0.175;
+        const hSkew = h * 0.45;
+        const halfBase = w * 0.36;
+        return [[-halfBase - skew, -hSkew], [halfBase - skew, -hSkew], [halfBase + skew, hSkew], [-halfBase + skew, hSkew]];
+      }
+      if (outline === 'hexagon') {
+        const rx = hw;
+        const ry = hh * 0.866;
+        return [[0, ry], [rx, ry * 0.5], [rx, -ry * 0.5], [0, -ry], [-rx, -ry * 0.5], [-rx, ry * 0.5]];
+      }
+      return [[-hw, -hh], [hw, -hh], [hw, hh], [-hw, hh]];
+    }
+
+    function signedDistToShapeMm(xMm, yMm, w, h, outline) {
+      if (outline === 'circle') {
+        const rx = Math.max(1e-6, w / 2);
+        const ry = Math.max(1e-6, h / 2);
+        const nx = xMm / rx;
+        const ny = yMm / ry;
+        const rNorm = Math.hypot(nx, ny);
+        if (rNorm < 1e-9) return -Math.min(rx, ry);
+        const bx = (nx / rNorm) * rx;
+        const by = (ny / rNorm) * ry;
+        return Math.hypot(xMm, yMm) - Math.hypot(bx, by);
+      }
+      return distToPolygon(xMm, yMm, getShapePolygonMm(w, h, outline));
+    }
+
+    function isInsideShape(uNorm, vNorm, outline) {
+      if (outline === 'circle') return (uNorm / 0.5) ** 2 + (vNorm / 0.5) ** 2 <= 1.0;
+      if (outline === 'triangle') {
+        const y01 = vNorm + 0.5;
+        if (y01 < 0 || y01 > 1) return false;
+        return Math.abs(uNorm) <= 0.5 * (1.0 - y01);
+      }
+      if (outline === 'parallelogram') {
+        const skew = vNorm * 0.35;
+        return Math.abs(uNorm - skew) <= 0.36 && Math.abs(vNorm) <= 0.45;
+      }
+      if (outline === 'hexagon') {
+        const ax = Math.abs(uNorm) / 0.5;
+        const ay = Math.abs(vNorm) / 0.5;
+        return ay <= 0.866 && ax + ay * 0.577 <= 1.0;
+      }
+      return Math.abs(uNorm) <= 0.5 && Math.abs(vNorm) <= 0.5;
+    }
+
+    function formatPairNum(val, decimals) {
+      if (decimals === 0) return String(Math.round(val));
+      return val.toFixed(decimals);
+    }
+
+    function syncNumFromRange(pair) {
+      const val = parseFloat(pair.range.value);
+      if (document.activeElement !== pair.num) {
+        pair.num.value = formatPairNum(val, pair.decimals);
+      }
+    }
+
+    function syncRangeFromNum(pair, clampOnCommit = false) {
+      const raw = pair.num.value.replace(',', '.').trim();
+      if (raw === '' || raw === '-') return;
+      const parsed = parseFloat(raw);
+      if (Number.isNaN(parsed)) return;
+
+      const min = parseFloat(pair.range.min);
+      const max = parseFloat(pair.range.max);
+      const clamped = Math.min(max, Math.max(min, parsed));
+
+      pair.range.value = String(clamped);
+      if (clampOnCommit) pair.num.value = formatPairNum(clamped, pair.decimals);
+    }
+
+    function updateBadges() {
+      const minV = parseFloat(els.minThick.value);
+      let maxV = parseFloat(els.maxThick.value);
+      if (maxV < minV + 0.1) maxV = minV + 0.1;
+      const bMm = parseFloat(els.borderMm.value);
+      const bH = parseFloat(els.borderHeightMm.value);
+      const mode = els.colorMode.value;
+
+      const diam = parseFloat(els.coinDiameter.value) || 60;
+      const relDepth = parseFloat(els.coinReliefDepth.value) || 1.8;
+
+      sliderNumPairs.forEach((pair) => syncNumFromRange(pair));
+      els.curveGroup.style.display = els.shapeMode.value === 'curved' ? 'block' : 'none';
+      els.colorPalettePanel.style.display = mode === 'color' ? 'block' : 'none';
+      els.colorBgPanel.style.display = mode === 'color_bg' ? 'block' : 'none';
+
+      els.thickRangeBadge.textContent = `${minV.toFixed(2)}–${maxV.toFixed(2)} mm`;
+      els.heightHint.textContent =
+        `Vastagság: ${minV.toFixed(2)}–${maxV.toFixed(2)} mm · Keret: ${bMm.toFixed(1)} mm széles, ${bH.toFixed(1)} mm vastag.`;
+      els.borderInfoBadge.textContent = `Keret: ${bMm.toFixed(1)} / ${bH.toFixed(1)} mm`;
+
+      els.coinDimBadge.textContent = `Ø ${diam.toFixed(1)} mm`;
+      els.coinReliefBadge.textContent = `${relDepth.toFixed(2)} mm / oldal`;
+    }
+
+    function setStatus(msg, state = '') {
+      els.statusBox.textContent = msg;
+      els.statusBox.className = 'status' + (state ? ` ${state}` : '');
+    }
+
+    function syncHeightFromWidth() {
+      if (!loadedImage || !els.lockAspect.checked) return;
+      const w = parseFloat(els.widthMm.value) || 100;
+      const ratio = loadedImage.naturalHeight / loadedImage.naturalWidth;
+      els.heightMm.value = String(Math.max(10, Math.round(w * ratio * 10) / 10));
+    }
+
+    function syncWidthFromHeight() {
+      if (!loadedImage || !els.lockAspect.checked) return;
+      const h = parseFloat(els.heightMm.value) || 75;
+      const ratio = loadedImage.naturalWidth / loadedImage.naturalHeight;
+      els.widthMm.value = String(Math.max(10, Math.round(h * ratio * 10) / 10));
+    }
+
+    function gaussianSmooth2D(data, cols, rows, sigma) {
+      if (sigma <= 0.05) return new Float32Array(data);
+      const radius = Math.max(1, Math.min(20, Math.ceil(sigma * 2.5)));
+      const kernel = new Float32Array(radius * 2 + 1);
+      let kSum = 0;
+      for (let k = -radius; k <= radius; k++) {
+        const w = Math.exp(-(k * k) / (2 * sigma * sigma));
+        kernel[k + radius] = w;
+        kSum += w;
+      }
+      for (let i = 0; i < kernel.length; i++) kernel[i] /= kSum;
+
+      const temp = new Float32Array(data.length);
+      for (let r = 0; r < rows; r++) {
+        const rowOff = r * cols;
+        for (let c = 0; c < cols; c++) {
+          let acc = 0;
+          for (let k = -radius; k <= radius; k++) {
+            const cc = Math.min(cols - 1, Math.max(0, c + k));
+            acc += data[rowOff + cc] * kernel[k + radius];
+          }
+          temp[rowOff + c] = acc;
+        }
+      }
+
+      const out = new Float32Array(data.length);
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          let acc = 0;
+          for (let k = -radius; k <= radius; k++) {
+            const rr = Math.min(rows - 1, Math.max(0, r + k));
+            acc += temp[rr * cols + c] * kernel[k + radius];
+          }
+          out[r * cols + c] = acc;
+        }
+      }
+      return out;
+    }
+
+    function smoothGrid(data, cols, rows, radius) {
+      if (radius <= 0.05) return data;
+      const passes = Math.max(1, Math.min(3, Math.ceil(radius)));
+      return gaussianSmooth2D(data, cols, rows, radius * (0.75 + passes * 0.15));
+    }
+
+    // ==================== LITOFÁN LOGIKA ====================
+    function buildThicknessGrid(maxPreviewCols = null) {
+      const widthMm = Math.max(10, parseFloat(els.widthMm.value) || 100);
+      const heightMm = Math.max(10, parseFloat(els.heightMm.value) || 75);
+      const rawCols = Math.max(40, Math.min(450, parseInt(els.gridCols.value, 10) || 220));
+      const cols = maxPreviewCols ? Math.min(rawCols, maxPreviewCols) : rawCols;
+      const rows = Math.max(20, Math.min(450, Math.round(cols * (heightMm / widthMm))));
+
+      const offsetXPct = (parseFloat(els.imgOffsetX.value) || 0) / 100;
+      const offsetYPct = (parseFloat(els.imgOffsetY.value) || 0) / 100;
+      const zoomFactor = Math.max(1.0, (parseFloat(els.imgZoom.value) || 100) / 100);
+
+      const dxPx = Math.round(offsetXPct * cols * zoomFactor);
+      const dyPx = Math.round(-offsetYPct * rows * zoomFactor);
+      const drawW = cols * zoomFactor;
+      const drawH = rows * zoomFactor;
+
+      const tempCanvas = document.createElement('canvas');
+      tempCanvas.width = cols;
+      tempCanvas.height = rows;
+      const tctx = tempCanvas.getContext('2d', { willReadFrequently: true });
+      tctx.fillStyle = '#808080';
+      tctx.fillRect(0, 0, cols, rows);
+
+      tctx.save();
+      tctx.translate(cols / 2 + dxPx, rows / 2 + dyPx);
+      if (els.mirrorX.checked) tctx.scale(-1, 1);
+      tctx.drawImage(loadedImage, -drawW / 2, -drawH / 2, drawW, drawH);
+      tctx.restore();
+
+      const imgData = tctx.getImageData(0, 0, cols, rows).data;
+      const gamma = parseFloat(els.gamma.value);
+      const contrast = parseFloat(els.contrast.value);
+      const isStandard = els.reliefMode.value === 'standard';
+      const outline = els.shapeOutline.value;
+
+      let normMap = new Float32Array(cols * rows);
+      const insideMap = new Uint8Array(cols * rows);
+      const colorMap = new Uint8ClampedArray(cols * rows * 3);
+
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          const i = r * cols + c;
+          const uNorm = c / (cols - 1) - 0.5;
+          const vNorm = 0.5 - r / (rows - 1);
+          const inside = isInsideShape(uNorm, vNorm, outline) ? 1 : 0;
+          insideMap[i] = inside;
+
+          const idx = i * 4;
+          colorMap[i * 3] = imgData[idx];
+          colorMap[i * 3 + 1] = imgData[idx + 1];
+          colorMap[i * 3 + 2] = imgData[idx + 2];
+
+          let lum = (0.299 * imgData[idx] + 0.587 * imgData[idx + 1] + 0.114 * imgData[idx + 2]) / 255;
+          lum = (lum - 0.5) * contrast + 0.5;
+          lum = Math.min(1, Math.max(0, lum));
+          lum = Math.pow(lum, gamma);
+          normMap[i] = inside ? (isStandard ? (1.0 - lum) : lum) : 0.0;
+        }
+      }
+
+      normMap = smoothGrid(normMap, cols, rows, parseFloat(els.smoothRadius.value));
+
+      const minT = parseFloat(els.minThick.value);
+      let maxT = parseFloat(els.maxThick.value);
+      if (maxT < minT + 0.1) maxT = minT + 0.1;
+
+      const thicknessMm = new Float32Array(cols * rows);
+      for (let i = 0; i < normMap.length; i++) {
+        thicknessMm[i] = insideMap[i] ? (minT + normMap[i] * (maxT - minT)) : 0.0;
+      }
+
+      const fullRows = Math.max(20, Math.min(450, Math.round(rawCols * (heightMm / widthMm))));
+      return { cols, rows, rawCols, fullRows, widthMm, heightMm, thicknessMm, insideMap, colorMap, minT, maxT, outline };
+    }
+
+    function updateColorPalette(colorMap, insideMap) {
+      const buckets = new Map();
+      for (let i = 0; i < insideMap.length; i++) {
+        if (!insideMap[i]) continue;
+        const qr = Math.min(255, Math.round(colorMap[i * 3] / 32) * 32);
+        const qg = Math.min(255, Math.round(colorMap[i * 3 + 1] / 32) * 32);
+        const qb = Math.min(255, Math.round(colorMap[i * 3 + 2] / 32) * 32);
+        const key = `${qr},${qg},${qb}`;
+        buckets.set(key, (buckets.get(key) || 0) + 1);
+      }
+
+      const sorted = Array.from(buckets.entries())
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 6)
+        .map(([rgb]) => {
+          const [r, g, b] = rgb.split(',').map(Number);
+          const hex = '#' + [r, g, b].map((v) => v.toString(16).padStart(2, '0')).join('').toUpperCase();
+          return { label: `Kép szín ${hex}`, hex, css: `rgb(${r}, ${g}, ${b})` };
+        });
+
+      const filaments = [
+        { label: 'Fehér (alap litofán)', hex: '#F8FAFC', css: 'rgb(248, 250, 252)' },
+        { label: 'Cián (C)', hex: '#00AEEF', css: 'rgb(0, 174, 239)' },
+        { label: 'Bíbor (M)', hex: '#EC008C', css: 'rgb(236, 0, 140)' },
+        { label: 'Sárga (Y)', hex: '#FFF200', css: 'rgb(255, 242, 0)' },
+      ];
+
+      els.colorSwatches.innerHTML = [...filaments, ...sorted]
+        .map(
+          (item) =>
+            `<span class="swatch-item"><span class="swatch-box" style="background:${item.css}"></span>${item.label} (${item.hex})</span>`
+        )
+        .join('');
+    }
+
+    function renderColorBackingCanvas(cols, rows, colorMap, insideMap) {
+      const bCanvas = els.backingCanvas;
+      bCanvas.width = cols;
+      bCanvas.height = rows;
+      const bCtx = bCanvas.getContext('2d');
+      const bImg = bCtx.createImageData(cols, rows);
+      const flipHoriz = !els.mirrorX.checked;
+
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          const srcC = flipHoriz ? (cols - 1 - c) : c;
+          const srcI = r * cols + srcC;
+          const dstP = (r * cols + c) * 4;
+
+          if (!insideMap[srcI]) {
+            bImg.data[dstP] = 255; bImg.data[dstP + 1] = 255; bImg.data[dstP + 2] = 255; bImg.data[dstP + 3] = 255;
+            continue;
+          }
+          bImg.data[dstP] = colorMap[srcI * 3];
+          bImg.data[dstP + 1] = colorMap[srcI * 3 + 1];
+          bImg.data[dstP + 2] = colorMap[srcI * 3 + 2];
+          bImg.data[dstP + 3] = 255;
+        }
+      }
+      bCtx.putImageData(bImg, 0, 0);
+      els.downloadBackingBtn.disabled = false;
+      els.printBackingBtn.disabled = false;
+    }
+
+    function downloadBackingImage() {
+      if (!loadedImage) return;
+      const link = document.createElement('a');
+      link.download = `${sourceFileName || 'kep'}_szines_hatter_tukrozott.png`;
+      link.href = els.backingCanvas.toDataURL('image/png');
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+    }
+
+    function printBackingImage() {
+      if (!loadedImage) return;
+      els.printArea.innerHTML = '';
+      const img = document.createElement('img');
+      img.src = els.backingCanvas.toDataURL('image/png');
+      img.alt = 'Színes háttér nyomat';
+      els.printArea.appendChild(img);
+      window.print();
+    }
+
+    function mapPoint(uNorm, vNorm, zVal, params) {
+      if (params.shapeMode === 'curved') {
+        const angleRad = (params.curveAngle * Math.PI) / 180;
+        const radius = params.totalW / Math.max(0.1, angleRad);
+        const theta = uNorm * angleRad;
+        const r = radius + zVal;
+        return [r * Math.sin(theta), vNorm * params.totalH, r * Math.cos(theta) - radius];
+      }
+      return [uNorm * params.totalW, vNorm * params.totalH, zVal];
+    }
+
+    function computeLitLighting(pts, fallbackTone) {
+      const a = pts[0], b = pts[1], c = pts[2];
+      const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2];
+      const vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
+      let nx = uy * vz - uz * vy;
+      let ny = uz * vx - ux * vz;
+      let nz = ux * vy - uy * vx;
+      const len = Math.hypot(nx, ny, nz) || 1;
+      nx /= len; ny /= len; nz /= len;
+
+      // Irányított fény balról-felülről-elölről
+      const lx = -0.38, ly = 0.52, lz = 0.76;
+      const diff = Math.max(0, nx * lx + ny * ly + nz * lz);
+      const spec = Math.pow(diff, 14) * 0.22;
+      return Math.min(1.15, 0.24 + diff * 0.72 + fallbackTone * 0.14 + spec);
+    }
+
+    function buildPreview3DMesh(cols, rows, widthMm, heightMm, thicknessMm, colorMap, minT, maxT) {
+      const borderMm = Math.max(0, parseFloat(els.borderMm.value) || 0);
+      const borderH = Math.max(0.5, parseFloat(els.borderHeightMm.value) || 3.6);
+      const shapeMode = els.shapeMode.value;
+      const curveAngle = parseFloat(els.curveAngle.value) || 60;
+      const outline = els.shapeOutline.value;
+      const isColorMode = els.colorMode.value === 'color';
+
+      const step = Math.max(1, Math.ceil(cols / 50));
+      const pCols = Math.max(12, Math.ceil(cols / step));
+      const pRows = Math.max(12, Math.ceil(rows / step));
+
+      const totalW = widthMm + borderMm * 2;
+      const totalH = heightMm + borderMm * 2;
+
+      const gCols = pCols + (borderMm > 0 ? 12 : 0);
+      const gRows = pRows + (borderMm > 0 ? 12 : 0);
+      const params = { totalW, totalH, shapeMode, curveAngle };
+      const refMax = Math.max(maxT, borderH, minT + 0.1);
+      const refMin = Math.min(minT, borderH);
+      const span = Math.max(0.001, refMax - refMin);
+
+      const topGrid = new Array(gRows * gCols);
+      const botGrid = new Array(gRows * gCols);
+      const toneGrid = new Float32Array(gRows * gCols);
+      const rgbGrid = new Uint8ClampedArray(gRows * gCols * 3);
+      const activeGrid = new Uint8Array(gRows * gCols);
+
+      for (let r = 0; r < gRows; r++) {
+        for (let c = 0; c < gCols; c++) {
+          const u = c / (gCols - 1) - 0.5;
+          const v = 0.5 - r / (gRows - 1);
+          const xMm = u * totalW;
+          const yMm = v * totalH;
+
+          const distMm = signedDistToShapeMm(xMm, yMm, widthMm, heightMm, outline);
+          const inImg = distMm <= 0.0;
+          const inBorder = borderMm > 0 && distMm > 0.0 && distMm <= borderMm;
+
+          let zVal = 0.0, tone = 0.5, active = 0, cr = 210, cg = 225, cb = 240;
+
+          if (inImg) {
+            const imgU = (xMm / widthMm) + 0.5;
+            const imgV = 0.5 - (yMm / heightMm);
+            const ic = Math.min(cols - 1, Math.max(0, Math.round(imgU * (cols - 1))));
+            const ir = Math.min(rows - 1, Math.max(0, Math.round(imgV * (rows - 1))));
+            const srcIdx = ir * cols + ic;
+            zVal = thicknessMm[srcIdx] || minT;
+            tone = Math.min(1, Math.max(0, (zVal - refMin) / span));
+            cr = colorMap[srcIdx * 3]; cg = colorMap[srcIdx * 3 + 1]; cb = colorMap[srcIdx * 3 + 2];
+            active = 1;
+          } else if (inBorder) {
+            zVal = borderH; tone = 0.85; cr = 215; cg = 228; cb = 242; active = 1;
+          }
+
+          const gIdx = r * gCols + c;
+          topGrid[gIdx] = mapPoint(u, v, zVal, params);
+          botGrid[gIdx] = mapPoint(u, v, 0.0, params);
+          toneGrid[gIdx] = tone;
+          rgbGrid[gIdx * 3] = cr; rgbGrid[gIdx * 3 + 1] = cg; rgbGrid[gIdx * 3 + 2] = cb;
+          activeGrid[gIdx] = active;
+        }
+      }
+
+      function avgRgb(indices) {
+        let sr = 0, sg = 0, sb = 0;
+        for (const idx of indices) {
+          sr += rgbGrid[idx * 3]; sg += rgbGrid[idx * 3 + 1]; sb += rgbGrid[idx * 3 + 2];
+        }
+        const n = indices.length || 1;
+        return [Math.round(sr / n), Math.round(sg / n), Math.round(sb / n)];
+      }
+
+      const faces = [];
+      for (let r = 0; r < gRows - 1; r++) {
+        for (let c = 0; c < gCols - 1; c++) {
+          const i00 = r * gCols + c, i10 = r * gCols + (c + 1);
+          const i11 = (r + 1) * gCols + (c + 1), i01 = (r + 1) * gCols + c;
+
+          if (activeGrid[i00] && activeGrid[i10] && activeGrid[i11] && activeGrid[i01]) {
+            const avgTone = (toneGrid[i00] + toneGrid[i10] + toneGrid[i11] + toneGrid[i01]) * 0.25;
+            const rgb = avgRgb([i00, i10, i11, i01]);
+            const tPts = [topGrid[i00], topGrid[i10], topGrid[i11], topGrid[i01]];
+            const bPts = [botGrid[i00], botGrid[i10], botGrid[i11], botGrid[i01]];
+            faces.push({ pts: tPts, shade: computeLitLighting(tPts, avgTone), rgb });
+            faces.push({ pts: bPts, shade: 0.22 + avgTone * 0.12, rgb });
+          }
+
+          for (const [a, b] of [[i00, i10], [i10, i11], [i11, i01], [i01, i00]]) {
+            if (activeGrid[a] !== activeGrid[b]) {
+              const sPts = [topGrid[a], topGrid[b], botGrid[b], botGrid[a]];
+              faces.push({ pts: sPts, shade: computeLitLighting(sPts, 0.7), rgb: avgRgb([a, b]) });
+            }
+          }
+        }
+      }
+
+      for (let c = 0; c < gCols - 1; c++) {
+        if (activeGrid[c] && activeGrid[c + 1]) {
+          const p = [topGrid[c], topGrid[c + 1], botGrid[c + 1], botGrid[c]];
+          faces.push({ pts: p, shade: computeLitLighting(p, 0.7), rgb: avgRgb([c, c + 1]) });
+        }
+        const lr = (gRows - 1) * gCols;
+        if (activeGrid[lr + c] && activeGrid[lr + c + 1]) {
+          const p = [topGrid[lr + c], topGrid[lr + c + 1], botGrid[lr + c + 1], botGrid[lr + c]];
+          faces.push({ pts: p, shade: computeLitLighting(p, 0.7), rgb: avgRgb([lr + c, lr + c + 1]) });
+        }
+      }
+      for (let r = 0; r < gRows - 1; r++) {
+        const i0 = r * gCols, i1 = (r + 1) * gCols;
+        if (activeGrid[i0] && activeGrid[i1]) {
+          const p = [topGrid[i0], topGrid[i1], botGrid[i1], botGrid[i0]];
+          faces.push({ pts: p, shade: computeLitLighting(p, 0.7), rgb: avgRgb([i0, i1]) });
+        }
+        const rc0 = r * gCols + (gCols - 1), rc1 = (r + 1) * gCols + (gCols - 1);
+        if (activeGrid[rc0] && activeGrid[rc1]) {
+          const p = [topGrid[rc0], topGrid[rc1], botGrid[rc1], botGrid[rc0]];
+          faces.push({ pts: p, shade: computeLitLighting(p, 0.7), rgb: avgRgb([rc0, rc1]) });
+        }
+      }
+
+      return { faces, maxDim: Math.max(totalW, totalH, 10), isColor: isColorMode };
+    }
+
+    function draw3DMeshToCanvas(canvas, mesh, isCoinStyle = false) {
+      const ctx = canvas.getContext('2d');
+      const w = canvas.width;
+      const h = canvas.height;
+      ctx.clearRect(0, 0, w, h);
+
+      if (!mesh || !mesh.faces || !mesh.faces.length) {
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = '13px system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('Tölts be képet a 3D STL mintához', w / 2, h / 2);
+        return;
+      }
+
+      const cosX = Math.cos(cam.rotX), sinX = Math.sin(cam.rotX);
+      const cosY = Math.cos(cam.rotY), sinY = Math.sin(cam.rotY);
+      const scale = (Math.min(w, h) * 0.66 * cam.zoom) / mesh.maxDim;
+      const fov = 460;
+
+      function project(pt) {
+        const x1 = pt[0] * cosY + pt[2] * sinY;
+        const z1 = -pt[0] * sinY + pt[2] * cosY;
+        const y1 = pt[1];
+        const y2 = y1 * cosX - z1 * sinX;
+        const z2 = y1 * sinX + z1 * cosX;
+        const denom = Math.max(40, fov + z2 * scale * 0.6 + 150);
+        const pScale = fov / denom;
+        return {
+          sx: w / 2 + x1 * scale * pScale,
+          sy: h / 2 - y2 * scale * pScale,
+          depth: z2,
+        };
+      }
+
+      const projectedFaces = mesh.faces.map((f) => {
+        const p = f.pts.map(project);
+        const avgDepth = (p[0].depth + p[1].depth + p[2].depth + p[3].depth) * 0.25;
+        return { p, avgDepth, shade: f.shade, rgb: f.rgb };
+      });
+
+      projectedFaces.sort((a, b) => a.avgDepth - b.avgDepth);
+
+      ctx.lineJoin = 'round';
+      ctx.lineWidth = 0.55;
+      for (const f of projectedFaces) {
+        ctx.beginPath();
+        ctx.moveTo(f.p[0].sx, f.p[0].sy);
+        for (let i = 1; i < f.p.length; i++) ctx.lineTo(f.p[i].sx, f.p[i].sy);
+        ctx.closePath();
+
+        let fill;
+        if (mesh.isColor && f.rgb) {
+          const s = Math.max(0.2, Math.min(1.2, f.shade));
+          fill = `rgb(${Math.min(255, Math.round(f.rgb[0] * s))}, ${Math.min(255, Math.round(f.rgb[1] * s))}, ${Math.min(255, Math.round(f.rgb[2] * s))})`;
+        } else if (isCoinStyle) {
+          const s = Math.max(0.22, Math.min(1.22, f.shade));
+          const r = Math.min(255, Math.round(245 * s));
+          const g = Math.min(255, Math.round(192 * s));
+          const b = Math.min(255, Math.round(92 * s));
+          fill = `rgb(${r}, ${g}, ${b})`;
+        } else {
+          const s = Math.max(0.2, Math.min(1.2, f.shade));
+          const r = Math.min(255, Math.round(165 * s + 35));
+          const g = Math.min(255, Math.round(215 * s + 30));
+          const b = Math.min(255, Math.round(255 * s));
+          fill = `rgb(${r}, ${g}, ${b})`;
+        }
+
+        ctx.fillStyle = fill;
+        ctx.strokeStyle = fill;
+        ctx.fill();
+        ctx.stroke();
+      }
+    }
+
+    function renderActive3D() {
+      if (currentOperation === 'coin') {
+        draw3DMeshToCanvas(els.coin3dCanvas, coinPreviewMesh, true);
+      } else {
+        draw3DMeshToCanvas(els.stlCanvas, previewMesh, false);
+      }
+    }
+
+    function renderLitPreviews() {
+      updateBadges();
+      if (!loadedImage) {
+        renderActive3D();
+        return;
+      }
+
+      try {
+        const { cols, rows, rawCols, fullRows, widthMm, heightMm, thicknessMm, insideMap, colorMap, minT, maxT } =
+          buildThicknessGrid(160);
+
+        els.heightCanvas.width = cols;
+        els.heightCanvas.height = rows;
+        const hCtx = els.heightCanvas.getContext('2d');
+        const hImg = hCtx.createImageData(cols, rows);
+
+        els.litCanvas.width = cols;
+        els.litCanvas.height = rows;
+        const lCtx = els.litCanvas.getContext('2d');
+        const lImg = lCtx.createImageData(cols, rows);
+
+        const span = Math.max(0.001, maxT - minT);
+
+        for (let i = 0; i < thicknessMm.length; i++) {
+          const p = i * 4;
+          if (!insideMap[i]) {
+            hImg.data[p] = 11; hImg.data[p + 1] = 18; hImg.data[p + 2] = 32; hImg.data[p + 3] = 255;
+            lImg.data[p] = 11; lImg.data[p + 1] = 18; lImg.data[p + 2] = 32; lImg.data[p + 3] = 255;
+            continue;
+          }
+
+          const norm = Math.min(1, Math.max(0, (thicknessMm[i] - minT) / span));
+          const gVal = Math.round(norm * 255);
+          hImg.data[p] = gVal; hImg.data[p + 1] = gVal; hImg.data[p + 2] = gVal; hImg.data[p + 3] = 255;
+
+          const trans = Math.exp(-1.35 * norm);
+          lImg.data[p] = Math.min(255, Math.round(trans * 255));
+          lImg.data[p + 1] = Math.min(255, Math.round(trans * 244));
+          lImg.data[p + 2] = Math.min(255, Math.round(trans * 220));
+          lImg.data[p + 3] = 255;
+        }
+
+        hCtx.putImageData(hImg, 0, 0);
+        lCtx.putImageData(lImg, 0, 0);
+
+        if (els.colorMode.value === 'color') {
+          updateColorPalette(colorMap, insideMap);
+        } else if (els.colorMode.value === 'color_bg') {
+          renderColorBackingCanvas(cols, rows, colorMap, insideMap);
+        }
+
+        previewMesh = buildPreview3DMesh(cols, rows, widthMm, heightMm, thicknessMm, colorMap, minT, maxT);
+        if (currentOperation === 'lit') {
+          els.meshStats.textContent = `${rawCols}×${fullRows} STL rács · ~${(rawCols * fullRows * 4).toLocaleString('hu-HU')} háromszög`;
+          renderActive3D();
+        }
+      } catch (err) {
+        setStatus(`Litofán előnézeti hiba: ${err.message}`, 'err');
+      }
+    }
+
+    // ==================== ÉRME / MEDÁL DOMBORMŰ LOGIKA ====================
+    function percentileSorted(arr, p) {
+      if (!arr.length) return 0;
+      const sorted = Float32Array.from(arr).sort();
+      const idx = Math.min(sorted.length - 1, Math.max(0, (p / 100) * (sorted.length - 1)));
+      const lo = Math.floor(idx);
+      const hi = Math.ceil(idx);
+      if (lo === hi) return sorted[lo];
+      return sorted[lo] + (sorted[hi] - sorted[lo]) * (idx - lo);
+    }
+
+    function buildCoinReliefGrid(maxPreviewRes = null) {
+      const diameterMm = Math.max(15, parseFloat(els.coinDiameter.value) || 60.0);
+      const baseThicknessMm = Math.max(0.4, parseFloat(els.coinBaseThick.value) || 2.4);
+      const reliefDepthMm = Math.max(0.1, parseFloat(els.coinReliefDepth.value) || 1.8);
+      const rawRes = Math.max(60, Math.min(340, parseInt(els.coinResolution.value, 10) || 180));
+      const resolution = maxPreviewRes ? Math.min(rawRes, maxPreviewRes) : rawRes;
+      const marginFactor = Math.min(1.0, Math.max(0.2, parseFloat(els.coinMarginFactor.value) || 0.82));
+      const rimInner = Math.max(0.0, Math.min(0.99, parseFloat(els.coinRimInner.value) || 0.80));
+      const rimOuter = Math.max(rimInner, Math.min(1.0, parseFloat(els.coinRimOuter.value) || 0.99));
+      const rimBoost = Math.max(0.0, Math.min(1.5, parseFloat(els.coinRimBoost.value) || 0.72));
+      const engraved = els.coinReliefSign.value === 'engraved';
+
+      const w = loadedImage.naturalWidth;
+      const h = loadedImage.naturalHeight;
+      const R = resolution / 2;
+
+      const effectiveRes = Math.max(16, Math.round(resolution * marginFactor));
+      let newW, newH;
+      if (w > h) {
+        newW = effectiveRes;
+        newH = Math.max(8, Math.round(h * (effectiveRes / w)));
+      } else {
+        newH = effectiveRes;
+        newW = Math.max(8, Math.round(w * (effectiveRes / h)));
+      }
+
+      const srcCanvas = document.createElement('canvas');
+      srcCanvas.width = newW;
+      srcCanvas.height = newH;
+      const sctx = srcCanvas.getContext('2d', { willReadFrequently: true });
+      sctx.drawImage(loadedImage, 0, 0, newW, newH);
+      const sData = sctx.getImageData(0, 0, newW, newH).data;
+
+      const grayVals = new Float32Array(newW * newH);
+      for (let i = 0; i < newW * newH; i++) {
+        const p = i * 4;
+        let g = 0.299 * sData[p] + 0.587 * sData[p + 1] + 0.114 * sData[p + 2];
+        if (engraved) g = 255 - g;
+        grayVals[i] = g;
+      }
+      const medianImg = percentileSorted(grayVals, 50);
+
+      const rect = new Float32Array(resolution * resolution);
+      rect.fill(medianImg);
+
+      const xOffset = Math.floor((resolution - newW) / 2);
+      const yOffset = Math.floor((resolution - newH) / 2);
+      for (let y = 0; y < newH; y++) {
+        for (let x = 0; x < newW; x++) {
+          rect[(yOffset + y) * resolution + (xOffset + x)] = grayVals[y * newW + x];
+        }
+      }
+
+      const inside = new Uint8Array(resolution * resolution);
+      const rNormGrid = new Float32Array(resolution * resolution);
+      const insidePixels = [];
+
+      for (let i = 0; i < resolution; i++) {
+        const ny = (i - R) / R;
+        for (let j = 0; j < resolution; j++) {
+          const nx = (j - R) / R;
+          const dSq = nx * nx + ny * ny;
+          const idx = i * resolution + j;
+          rNormGrid[idx] = Math.sqrt(dSq);
+          if (dSq <= 1.0) {
+            inside[idx] = 1;
+            insidePixels.push(rect[idx]);
+          }
+        }
+      }
+
+      const medianInside = percentileSorted(insidePixels, 50);
+      const bgTrend = gaussianSmooth2D(rect, resolution, resolution, resolution * 0.12);
+
+      const reliefRaw = new Float32Array(resolution * resolution);
+      for (let idx = 0; idx < reliefRaw.length; idx++) {
+        const detail = rect[idx] - bgTrend[idx];
+        reliefRaw[idx] = detail * 0.65 + (rect[idx] - medianInside) * 0.35;
+      }
+
+      const reliefSmooth = gaussianSmooth2D(reliefRaw, resolution, resolution, 0.8);
+
+      const insideReliefVals = [];
+      for (let idx = 0; idx < reliefSmooth.length; idx++) {
+        if (inside[idx]) insideReliefVals.push(reliefSmooth[idx]);
+      }
+      const rMin = percentileSorted(insideReliefVals, 2);
+      const rMax = percentileSorted(insideReliefVals, 98);
+      const denom = rMax - rMin + 1e-6;
+
+      const heightNorm = new Float32Array(resolution * resolution);
+      for (let idx = 0; idx < heightNorm.length; idx++) {
+        if (!inside[idx]) {
+          heightNorm[idx] = 0.0;
+          continue;
+        }
+        let hVal = Math.min(1.0, Math.max(0.0, (reliefSmooth[idx] - rMin) / denom));
+        const rn = rNormGrid[idx];
+        if (rn >= rimInner && rn <= rimOuter) {
+          hVal = Math.max(hVal, rimBoost);
+        }
+        heightNorm[idx] = hVal;
+      }
+
+      return {
+        resolution,
+        rawRes,
+        R,
+        diameterMm,
+        baseThicknessMm,
+        reliefDepthMm,
+        heightNorm,
+        inside,
+        canvasRect: rect,
+        newW,
+        newH,
+        xOffset,
+        yOffset,
+      };
+    }
+
+    function renderCoinPreviews() {
+      updateBadges();
+      if (!loadedImage) {
+        renderActive3D();
+        return;
+      }
+
+      const coinData = buildCoinReliefGrid(140);
+      const { resolution, rawRes, R, heightNorm, inside, canvasRect, newW, newH, xOffset, yOffset, diameterMm } = coinData;
+
+      els.coinReliefCanvas.width = resolution;
+      els.coinReliefCanvas.height = resolution;
+      const rCtx = els.coinReliefCanvas.getContext('2d');
+      const rImg = rCtx.createImageData(resolution, resolution);
+
+      els.coinMaskCanvas.width = resolution;
+      els.coinMaskCanvas.height = resolution;
+      const mCtx = els.coinMaskCanvas.getContext('2d');
+      const mImg = mCtx.createImageData(resolution, resolution);
+
+      for (let idx = 0; idx < resolution * resolution; idx++) {
+        const p = idx * 4;
+        if (!inside[idx]) {
+          rImg.data[p] = 11; rImg.data[p + 1] = 18; rImg.data[p + 2] = 32; rImg.data[p + 3] = 255;
+          mImg.data[p] = 11; mImg.data[p + 1] = 18; mImg.data[p + 2] = 32; mImg.data[p + 3] = 255;
+          continue;
+        }
+
+        const v = Math.round(heightNorm[idx] * 255);
+        rImg.data[p] = v;
+        rImg.data[p + 1] = Math.round(v * 0.88);
+        rImg.data[p + 2] = Math.round(v * 0.65);
+        rImg.data[p + 3] = 255;
+
+        const g = Math.min(255, Math.max(0, Math.round(canvasRect[idx])));
+        mImg.data[p] = g; mImg.data[p + 1] = g; mImg.data[p + 2] = g; mImg.data[p + 3] = 255;
+      }
+
+      rCtx.putImageData(rImg, 0, 0);
+      mCtx.putImageData(mImg, 0, 0);
+
+      mCtx.strokeStyle = 'rgba(245, 158, 11, 0.75)';
+      mCtx.lineWidth = Math.max(1, resolution / 220);
+      mCtx.strokeRect(xOffset + 0.5, yOffset + 0.5, newW, newH);
+
+      mCtx.strokeStyle = 'rgba(56, 189, 248, 0.7)';
+      mCtx.beginPath();
+      mCtx.arc(R, R, R * 0.99, 0, Math.PI * 2);
+      mCtx.stroke();
+
+      const step = Math.max(1, Math.ceil(resolution / 50));
+      const pN = Math.max(12, Math.ceil(resolution / step));
+      const halfBase = coinData.baseThicknessMm / 2.0;
+
+      const topG = new Array(pN * pN);
+      const botG = new Array(pN * pN);
+      const toneG = new Float32Array(pN * pN);
+      const actG = new Uint8Array(pN * pN);
+
+      for (let r = 0; r < pN; r++) {
+        const sr = Math.min(resolution - 1, r * step);
+        const ny = (sr - R) / R;
+        const yMm = -(sr - R) * (diameterMm / resolution);
+        for (let c = 0; c < pN; c++) {
+          const sc = Math.min(resolution - 1, c * step);
+          const nx = (sc - R) / R;
+          const xMm = (sc - R) * (diameterMm / resolution);
+          const idx = sr * resolution + sc;
+          const isIn = nx * nx + ny * ny <= 1.0 ? 1 : 0;
+          const hVal = isIn ? heightNorm[idx] : 0.0;
+          const zDisp = halfBase + hVal * coinData.reliefDepthMm;
+
+          const gIdx = r * pN + c;
+          topG[gIdx] = [xMm, yMm, zDisp];
+          botG[gIdx] = [xMm, yMm, -zDisp];
+          toneG[gIdx] = hVal;
+          actG[gIdx] = isIn;
+        }
+      }
+
+      const faces = [];
+      for (let r = 0; r < pN - 1; r++) {
+        for (let c = 0; c < pN - 1; c++) {
+          const i00 = r * pN + c, i10 = r * pN + (c + 1);
+          const i11 = (r + 1) * pN + (c + 1), i01 = (r + 1) * pN + c;
+          if (actG[i00] && actG[i10] && actG[i11] && actG[i01]) {
+            const tAvg = (toneG[i00] + toneG[i10] + toneG[i11] + toneG[i01]) * 0.25;
+            const tPts = [topG[i00], topG[i10], topG[i11], topG[i01]];
+            const bPts = [botG[i00], botG[i10], botG[i11], botG[i01]];
+            faces.push({ pts: tPts, shade: computeLitLighting(tPts, tAvg) });
+            faces.push({ pts: bPts, shade: 0.24 + tAvg * 0.22 });
+          }
+          for (const [a, b] of [[i00, i10], [i10, i11], [i11, i01], [i01, i00]]) {
+            if (actG[a] !== actG[b]) {
+              const sPts = [topG[a], topG[b], botG[b], botG[a]];
+              faces.push({ pts: sPts, shade: computeLitLighting(sPts, 0.72) });
+            }
+          }
+        }
+      }
+
+      coinPreviewMesh = { faces, maxDim: Math.max(diameterMm, 12), isColor: false };
+      const estTris = rawRes * rawRes * 4;
+      els.coinStatsBadge.textContent = `${rawRes}×${rawRes} · ~${estTris.toLocaleString('hu-HU')} háromszög`;
+      if (currentOperation === 'coin') {
+        els.meshStats.textContent = `Érme Ø ${diameterMm.toFixed(1)} mm · ~${estTris.toLocaleString('hu-HU')} háromszög`;
+        renderActive3D();
+      }
+    }
+
+    function renderActiveView() {
+      updateBadges();
+      if (!loadedImage) {
+        renderActive3D();
+        return;
+      }
+      if (currentOperation === 'coin') {
+        renderCoinPreviews();
+      } else {
+        renderLitPreviews();
+      }
+    }
+
+    function scheduleRender() {
+      if (rafId !== null) return;
+      rafId = requestAnimationFrame(() => {
+        rafId = null;
+        renderActiveView();
+      });
+    }
+
+    function generateCoinBinarySTL() {
+      if (!loadedImage) return;
+      els.generateCoinBtn.disabled = true;
+      setStatus('Kétoldalas érme / medál STL háló építése folyamatban...');
+
+      setTimeout(() => {
+        try {
+          const {
+            resolution,
+            R,
+            diameterMm,
+            baseThicknessMm,
+            reliefDepthMm,
+            heightNorm,
+            inside,
+          } = buildCoinReliefGrid(null);
+
+          const mirrorBack = els.coinMirrorBack.checked;
+          const halfBase = baseThicknessMm / 2.0;
+          const scale = (diameterMm / 2.0) / R;
+
+          const X = new Float32Array(resolution * resolution);
+          const Y = new Float32Array(resolution * resolution);
+          const zTop = new Float32Array(resolution * resolution);
+          const zBot = new Float32Array(resolution * resolution);
+
+          for (let i = 0; i < resolution; i++) {
+            const yVal = -(i - R) * scale;
+            for (let j = 0; j < resolution; j++) {
+              const xVal = (j - R) * scale;
+              const idx = i * resolution + j;
+              X[idx] = xVal;
+              Y[idx] = yVal;
+
+              const hFront = heightNorm[idx];
+              const backJ = mirrorBack ? (resolution - 1 - j) : j;
+              const hBack = heightNorm[i * resolution + backJ];
+
+              zTop[idx] = halfBase + hFront * reliefDepthMm;
+              zBot[idx] = -(halfBase + hBack * reliefDepthMm);
+            }
+          }
+
+          const tris = [];
+          function addTri(p1, p2, p3) {
+            tris.push(p1[0], p1[1], p1[2], p2[0], p2[1], p2[2], p3[0], p3[1], p3[2]);
+          }
+          function addQuad(p00, p10, p11, p01, flip = false) {
+            if (!flip) {
+              addTri(p00, p10, p11);
+              addTri(p00, p11, p01);
+            } else {
+              addTri(p00, p11, p10);
+              addTri(p00, p01, p11);
+            }
+          }
+
+          const isIn = (r, c) => (r >= 0 && r < resolution && c >= 0 && c < resolution) ? inside[r * resolution + c] : 0;
+
+          for (let i = 0; i < resolution - 1; i++) {
+            for (let j = 0; j < resolution - 1; j++) {
+              const idx00 = i * resolution + j;
+              const idx10 = i * resolution + (j + 1);
+              const idx11 = (i + 1) * resolution + (j + 1);
+              const idx01 = (i + 1) * resolution + j;
+
+              if (inside[idx00] && inside[idx10] && inside[idx11] && inside[idx01]) {
+                addQuad(
+                  [X[idx00], Y[idx00], zTop[idx00]],
+                  [X[idx10], Y[idx10], zTop[idx10]],
+                  [X[idx11], Y[idx11], zTop[idx11]],
+                  [X[idx01], Y[idx01], zTop[idx01]],
+                  false
+                );
+                addQuad(
+                  [X[idx00], Y[idx00], zBot[idx00]],
+                  [X[idx10], Y[idx10], zBot[idx10]],
+                  [X[idx11], Y[idx11], zBot[idx11]],
+                  [X[idx01], Y[idx01], zBot[idx01]],
+                  true
+                );
+
+                const edges = [
+                  [i === 0 || !isIn(i - 1, j) || !isIn(i - 1, j + 1), idx00, idx10],
+                  [i + 2 >= resolution || !isIn(i + 2, j) || !isIn(i + 2, j + 1), idx11, idx01],
+                  [j === 0 || !isIn(i, j - 1) || !isIn(i + 1, j - 1), idx01, idx00],
+                  [j + 2 >= resolution || !isIn(i, j + 2) || !isIn(i + 1, j + 2), idx10, idx11],
+                ];
+
+                for (const [isEdge, a, b] of edges) {
+                  if (isEdge) {
+                    addQuad(
+                      [X[a], Y[a], zTop[a]],
+                      [X[b], Y[b], zTop[b]],
+                      [X[b], Y[b], zBot[b]],
+                      [X[a], Y[a], zBot[a]],
+                      true
+                    );
+                  }
+                }
+              }
+            }
+          }
+
+          const triCount = tris.length / 9;
+          const bufferSize = 84 + triCount * 50;
+          const buffer = new ArrayBuffer(bufferSize);
+          const view = new DataView(buffer);
+
+          const headerText = 'Double-sided Coin Relief STL';
+          for (let i = 0; i < Math.min(80, headerText.length); i++) {
+            view.setUint8(i, headerText.charCodeAt(i));
+          }
+          view.setUint32(80, triCount, true);
+
+          let offset = 84;
+          for (let t = 0; t < triCount; t++) {
+            const base = t * 9;
+            const ax = tris[base], ay = tris[base + 1], az = tris[base + 2];
+            const bx = tris[base + 3], by = tris[base + 4], bz = tris[base + 5];
+            const cx = tris[base + 6], cy = tris[base + 7], cz = tris[base + 8];
+
+            const ux = bx - ax, uy = by - ay, uz = bz - az;
+            const vx = cx - ax, vy = cy - ay, vz = cz - az;
+            let nx = uy * vz - uz * vy;
+            let ny = uz * vx - ux * vz;
+            let nz = ux * vy - uy * vx;
+            const len = Math.hypot(nx, ny, nz) || 1;
+            nx /= len; ny /= len; nz /= len;
+
+            view.setFloat32(offset, nx, true);
+            view.setFloat32(offset + 4, ny, true);
+            view.setFloat32(offset + 8, nz, true);
+            view.setFloat32(offset + 12, ax, true);
+            view.setFloat32(offset + 16, ay, true);
+            view.setFloat32(offset + 20, az, true);
+            view.setFloat32(offset + 24, bx, true);
+            view.setFloat32(offset + 28, by, true);
+            view.setFloat32(offset + 32, bz, true);
+            view.setFloat32(offset + 36, cx, true);
+            view.setFloat32(offset + 40, cy, true);
+            view.setFloat32(offset + 44, cz, true);
+            view.setUint16(offset + 48, 0, true);
+            offset += 50;
+          }
+
+          const blob = new Blob([buffer], { type: 'application/octet-stream' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `${sourceFileName || 'erme'}_${Math.round(diameterMm)}mm_ketoldalas.stl`;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          URL.revokeObjectURL(url);
+
+          const mb = (bufferSize / (1024 * 1024)).toFixed(2);
+          setStatus(`Kész! Letöltve: ${a.download} (${triCount.toLocaleString('hu-HU')} háromszög, ${mb} MB)`, 'ok');
+        } catch (err) {
+          setStatus(`Hiba történt az érme STL generálásakor: ${err.message}`, 'err');
+        } finally {
+          els.generateCoinBtn.disabled = false;
+        }
+      }, 30);
+    }
+
+    function generateBinarySTL() {
+      if (!loadedImage) return;
+      els.generateBtn.disabled = true;
+      setStatus('3D háló (STL) építése folyamatban...');
+
+      setTimeout(() => {
+        try {
+          const { cols, rows, widthMm, heightMm, thicknessMm, minT } = buildThicknessGrid(null);
+          const borderMm = Math.max(0, parseFloat(els.borderMm.value) || 0);
+          const borderH = Math.max(0.5, parseFloat(els.borderHeightMm.value) || 3.6);
+          const shapeMode = els.shapeMode.value;
+          const curveAngle = parseFloat(els.curveAngle.value) || 60;
+          const outline = els.shapeOutline.value;
+
+          const totalW = widthMm + borderMm * 2;
+          const totalH = heightMm + borderMm * 2;
+
+          const extraCols = borderMm > 0 ? Math.max(12, Math.round((borderMm / widthMm) * cols * 2)) : 0;
+          const extraRows = borderMm > 0 ? Math.max(12, Math.round((borderMm / heightMm) * rows * 2)) : 0;
+
+          const gCols = cols + extraCols;
+          const gRows = rows + extraRows;
+
+          const zTop = new Float32Array(gCols * gRows);
+          const active = new Uint8Array(gCols * gRows);
+
+          for (let r = 0; r < gRows; r++) {
+            for (let c = 0; c < gCols; c++) {
+              const u = c / (gCols - 1) - 0.5;
+              const v = 0.5 - r / (gRows - 1);
+              const xMm = u * totalW;
+              const yMm = v * totalH;
+
+              const distMm = signedDistToShapeMm(xMm, yMm, widthMm, heightMm, outline);
+              const inImg = distMm <= 0.0;
+              const inBorder = borderMm > 0 && distMm > 0.0 && distMm <= borderMm;
+
+              const idx = r * gCols + c;
+              if (inImg) {
+                const imgU = (xMm / widthMm) + 0.5;
+                const imgV = 0.5 - (yMm / heightMm);
+                const ic = Math.min(cols - 1, Math.max(0, Math.round(imgU * (cols - 1))));
+                const ir = Math.min(rows - 1, Math.max(0, Math.round(imgV * (rows - 1))));
+                zTop[idx] = thicknessMm[ir * cols + ic] || minT;
+                active[idx] = 1;
+              } else if (inBorder) {
+                zTop[idx] = borderH;
+                active[idx] = 1;
+              }
+            }
+          }
+
+          const params = { totalW, totalH, shapeMode, curveAngle };
+
+          function getTopPt(r, c) {
+            const u = c / (gCols - 1) - 0.5;
+            const v = 0.5 - r / (gRows - 1);
+            return mapPoint(u, v, zTop[r * gCols + c], params);
+          }
+
+          function getBotPt(r, c) {
+            const u = c / (gCols - 1) - 0.5;
+            const v = 0.5 - r / (gRows - 1);
+            return mapPoint(u, v, 0.0, params);
+          }
+
+          const tris = [];
+          function pushTri(a, b, c) {
+            tris.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]);
+          }
+          function pushQuad(p00, p10, p11, p01, flip = false) {
+            if (!flip) {
+              pushTri(p00, p10, p11);
+              pushTri(p00, p11, p01);
+            } else {
+              pushTri(p00, p11, p10);
+              pushTri(p00, p01, p11);
+            }
+          }
+
+          for (let r = 0; r < gRows - 1; r++) {
+            for (let c = 0; c < gCols - 1; c++) {
+              const i00 = r * gCols + c, i10 = r * gCols + (c + 1);
+              const i11 = (r + 1) * gCols + (c + 1), i01 = (r + 1) * gCols + c;
+
+              if (active[i00] && active[i10] && active[i11] && active[i01]) {
+                pushQuad(getTopPt(r, c), getTopPt(r, c + 1), getTopPt(r + 1, c + 1), getTopPt(r + 1, c), false);
+                pushQuad(getBotPt(r, c), getBotPt(r, c + 1), getBotPt(r + 1, c + 1), getBotPt(r + 1, c), true);
+              }
+
+              if (active[i00] && !active[i10] && active[i01]) {
+                pushQuad(getTopPt(r, c), getTopPt(r + 1, c), getBotPt(r + 1, c), getBotPt(r, c), false);
+              }
+              if (!active[i00] && active[i10] && active[i11]) {
+                pushQuad(getTopPt(r, c + 1), getTopPt(r + 1, c + 1), getBotPt(r + 1, c + 1), getBotPt(r, c + 1), true);
+              }
+              if (active[i00] && active[i10] && !active[i01]) {
+                pushQuad(getTopPt(r, c), getTopPt(r, c + 1), getBotPt(r, c + 1), getBotPt(r, c), true);
+              }
+              if (!active[i01] && active[i11] && active[i10]) {
+                pushQuad(getTopPt(r + 1, c + 1), getTopPt(r + 1, c), getBotPt(r + 1, c), getBotPt(r + 1, c + 1), true);
+              }
+            }
+          }
+
+          for (let c = 0; c < gCols - 1; c++) {
+            if (active[c] && active[c + 1]) {
+              pushQuad(getTopPt(0, c), getTopPt(0, c + 1), getBotPt(0, c + 1), getBotPt(0, c), true);
+            }
+            const lastR = gRows - 1;
+            if (active[lastR * gCols + c] && active[lastR * gCols + c + 1]) {
+              pushQuad(getTopPt(lastR, c), getTopPt(lastR, c + 1), getBotPt(lastR, c + 1), getBotPt(lastR, c), false);
+            }
+          }
+          for (let r = 0; r < gRows - 1; r++) {
+            if (active[r * gCols] && active[(r + 1) * gCols]) {
+              pushQuad(getTopPt(r, 0), getTopPt(r + 1, 0), getBotPt(r + 1, 0), getBotPt(r, 0), false);
+            }
+            const lastC = gCols - 1;
+            if (active[r * gCols + lastC] && active[(r + 1) * gCols + lastC]) {
+              pushQuad(getTopPt(r, lastC), getTopPt(r + 1, lastC), getBotPt(r + 1, lastC), getBotPt(r, lastC), true);
+            }
+          }
+
+          const triCount = tris.length / 9;
+          const bufferSize = 84 + triCount * 50;
+          const buffer = new ArrayBuffer(bufferSize);
+          const view = new DataView(buffer);
+
+          const headerText = 'Lithophane STL generated in browser';
+          for (let i = 0; i < Math.min(80, headerText.length); i++) {
+            view.setUint8(i, headerText.charCodeAt(i));
+          }
+          view.setUint32(80, triCount, true);
+
+          let offset = 84;
+          for (let t = 0; t < triCount; t++) {
+            const base = t * 9;
+            const ax = tris[base], ay = tris[base + 1], az = tris[base + 2];
+            const bx = tris[base + 3], by = tris[base + 4], bz = tris[base + 5];
+            const cx = tris[base + 6], cy = tris[base + 7], cz = tris[base + 8];
+
+            const ux = bx - ax, uy = by - ay, uz = bz - az;
+            const vx = cx - ax, vy = cy - ay, vz = cz - az;
+            let nx = uy * vz - uz * vy;
+            let ny = uz * vx - ux * vz;
+            let nz = ux * vy - uy * vx;
+            const len = Math.hypot(nx, ny, nz) || 1;
+            nx /= len; ny /= len; nz /= len;
+
+            view.setFloat32(offset, nx, true);
+            view.setFloat32(offset + 4, ny, true);
+            view.setFloat32(offset + 8, nz, true);
+            view.setFloat32(offset + 12, ax, true);
+            view.setFloat32(offset + 16, ay, true);
+            view.setFloat32(offset + 20, az, true);
+            view.setFloat32(offset + 24, bx, true);
+            view.setFloat32(offset + 28, by, true);
+            view.setFloat32(offset + 32, bz, true);
+            view.setFloat32(offset + 36, cx, true);
+            view.setFloat32(offset + 40, cy, true);
+            view.setFloat32(offset + 44, cz, true);
+            view.setUint16(offset + 48, 0, true);
+            offset += 50;
+          }
+
+          const blob = new Blob([buffer], { type: 'application/octet-stream' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `${sourceFileName || 'litofan'}_${outline}_${Math.round(totalW)}x${Math.round(totalH)}mm_litofan.stl`;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          URL.revokeObjectURL(url);
+
+          const mb = (bufferSize / (1024 * 1024)).toFixed(2);
+          setStatus(`Kész! Letöltve: ${a.download} (${triCount.toLocaleString('hu-HU')} háromszög, ${mb} MB)`, 'ok');
+        } catch (err) {
+          setStatus(`Hiba történt az STL generálásakor: ${err.message}`, 'err');
+        } finally {
+          els.generateBtn.disabled = false;
+        }
+      }, 30);
+    }
+
+    function handleFile(file) {
+      if (!file) {
+        setStatus('Nem érkezett fájl.', 'err');
+        return;
+      }
+
+      const isImageByMime = file.type && file.type.startsWith('image/');
+      const isImageByExt = /\.(jpe?g|png|webp|gif|bmp)$/i.test(file.name || '');
+      if (!isImageByMime && !isImageByExt) {
+        setStatus(`Nem támogatott fájltípus: ${file.name || 'ismeretlen'} (${file.type || 'nincs MIME'})`, 'err');
+        return;
+      }
+
+      setStatus(`Kép beolvasása: ${file.name}...`);
+      const cleanBase = (file.name || 'dombormu').replace(/\.[^/.]+$/, '').replace(/[^a-zA-Z0-9_-]/g, '_');
+
+      const reader = new FileReader();
+      reader.onerror = () => setStatus('Hiba történt a fájl beolvasásakor.', 'err');
+      reader.onload = (e) => {
+        const img = new Image();
+        img.onerror = () => setStatus('A böngésző nem tudta dekódolni ezt a képfájlt.', 'err');
+        img.onload = () => {
+          if (!img.naturalWidth || !img.naturalHeight) {
+            setStatus('Érvénytelen képméret.', 'err');
+            return;
+          }
+          loadedImage = img;
+          sourceFileName = cleanBase;
+          els.selectedFileName.textContent = file.name;
+          els.selectedFileName.className = 'file-name-loaded';
+
+          applyRecommendedDefaultsOnLoad(img);
+          els.generateBtn.disabled = false;
+          els.generateCoinBtn.disabled = false;
+          scheduleRender();
+          setStatus(`Betöltve: ${file.name} (${img.naturalWidth}×${img.naturalHeight} px) — alapértelmezett ajánlott beállítások beállítva.`, 'ok');
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    els.fileChooseBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      els.imageInput.click();
+    });
+
+    els.pageTabLit.addEventListener('click', () => setOperation('lit'));
+    els.opChoiceLit.addEventListener('click', () => setOperation('lit'));
+    els.pageTabCoin.addEventListener('click', () => setOperation('coin'));
+    els.opChoiceCoin.addEventListener('click', () => setOperation('coin'));
+
+    els.imageInput.addEventListener('change', (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (file) handleFile(file);
+    });
+
+    ['dragenter', 'dragover'].forEach((ev) => {
+      els.dropzone.addEventListener(ev, (e) => {
+        e.preventDefault(); e.stopPropagation();
+        els.dropzone.classList.add('dragover');
+      });
+    });
+
+    ['dragleave', 'drop'].forEach((ev) => {
+      els.dropzone.addEventListener(ev, (e) => {
+        e.preventDefault(); e.stopPropagation();
+        els.dropzone.classList.remove('dragover');
+      });
+    });
+
+    els.dropzone.addEventListener('drop', (e) => {
+      const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+      if (file) handleFile(file);
+    });
+
+    sliderNumPairs.forEach((pair) => {
+      pair.range.addEventListener('input', () => { syncNumFromRange(pair); scheduleRender(); });
+      pair.range.addEventListener('change', () => { syncNumFromRange(pair); scheduleRender(); });
+      pair.num.addEventListener('input', () => { syncRangeFromNum(pair, false); scheduleRender(); });
+      pair.num.addEventListener('change', () => { syncRangeFromNum(pair, true); scheduleRender(); });
+      pair.num.addEventListener('blur', () => { syncRangeFromNum(pair, true); scheduleRender(); });
+    });
+
+    [els.stlCanvas, els.coin3dCanvas].forEach((canvasEl) => {
+      canvasEl.addEventListener('pointerdown', (e) => {
+        cam.dragging = true;
+        cam.lastX = e.clientX;
+        cam.lastY = e.clientY;
+      });
+      canvasEl.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        cam.zoom = Math.min(2.6, Math.max(0.45, cam.zoom * (e.deltaY < 0 ? 1.1 : 0.9)));
+        renderActive3D();
+      }, { passive: false });
+    });
+
+    window.addEventListener('pointermove', (e) => {
+      if (!cam.dragging) return;
+      const dx = e.clientX - cam.lastX;
+      const dy = e.clientY - cam.lastY;
+      cam.lastX = e.clientX;
+      cam.lastY = e.clientY;
+      cam.rotY -= dx * 0.012;
+      cam.rotX -= dy * 0.012;
+      renderActive3D();
+    });
+
+    window.addEventListener('pointerup', () => {
+      cam.dragging = false;
+    });
+
+    els.widthMm.addEventListener('input', () => { syncHeightFromWidth(); scheduleRender(); });
+    els.heightMm.addEventListener('input', () => { syncWidthFromHeight(); scheduleRender(); });
+
+    [els.lockAspect, els.colorMode, els.reliefMode, els.mirrorX, els.shapeOutline, els.shapeMode].forEach((el) => {
+      el.addEventListener('input', scheduleRender);
+      el.addEventListener('change', scheduleRender);
+    });
+
+    [els.coinReliefSign, els.coinMirrorBack].forEach((el) => {
+      el.addEventListener('input', scheduleRender);
+      el.addEventListener('change', scheduleRender);
+    });
+
+    els.downloadBackingBtn.addEventListener('click', downloadBackingImage);
+    els.printBackingBtn.addEventListener('click', printBackingImage);
+    els.generateBtn.addEventListener('click', generateBinarySTL);
+    els.generateCoinBtn.addEventListener('click', generateCoinBinarySTL);
+
+    initInfoIcons();
+    updateBadges();
+    renderActive3D();
+  </script>
+</body>
+</html>
