@@ -1,6 +1,6 @@
 /**
- * JSON-alapú többnyelvűsítő modul (i18n)
- * Betölti a kiválasztott nyelvi fájlt (pl. locales/hu.json), és frissíti a [data-i18n] elemeket.
+ * js/i18n.js
+ * JSON-alapú többnyelvűsítő modul (hu.json, en.json).
  */
 export class I18nManager {
   constructor(defaultLang = "hu", fallbackLang = "hu") {
@@ -31,12 +31,13 @@ export class I18nManager {
 
   applyTranslations(root = document) {
     root.querySelectorAll("[data-i18n]").forEach((el) => {
-      const key = el.getAttribute("data-i18n");
-      el.textContent = this.t(key);
+      el.textContent = this.t(el.getAttribute("data-i18n"));
     });
     root.querySelectorAll("[data-i18n-placeholder]").forEach((el) => {
-      const key = el.getAttribute("data-i18n-placeholder");
-      el.setAttribute("placeholder", this.t(key));
+      el.setAttribute("placeholder", this.t(el.getAttribute("data-i18n-placeholder")));
+    });
+    root.querySelectorAll("[data-i18n-title]").forEach((el) => {
+      el.setAttribute("title", this.t(el.getAttribute("data-i18n-title")));
     });
   }
 }
