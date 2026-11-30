@@ -1,6 +1,6 @@
 /**
- * Bal oldali kategorizált, kereshető és összecsukható készletmenü.
- * Asztali nézetben keskeny sávvá csukható, mobilon fiókként (drawer) nyílik.
+ * js/catalogMenu.js
+ * Kategorizált, kereshető és összecsukható menürendszer a data/catalog.json alapján.
  */
 export class CatalogMenu {
   constructor({ sidebarEl, containerEl, searchInputEl, toggleBtnEl, i18n, onSelect }) {
@@ -13,7 +13,7 @@ export class CatalogMenu {
 
     this.catalog = { categories: [] };
     this.openCategories = new Set();
-    this.activeToolId = "lithophane";
+    this.activeToolId = "emboss";
     this.activeShapeId = "rect";
     this.searchQuery = "";
 
@@ -36,20 +36,19 @@ export class CatalogMenu {
     });
 
     this.toggleBtnEl?.addEventListener("click", () => {
-      const isMobile = window.innerWidth <= 900;
-      if (isMobile) {
-        this.sidebarEl.classList.toggle("is-mobile-open");
+      if (window.innerWidth <= 900) {
+        this.sidebarEl?.classList.toggle("is-mobile-open");
       } else {
-        this.sidebarEl.classList.toggle("is-collapsed");
+        this.sidebarEl?.classList.toggle("is-collapsed");
       }
     });
   }
 
   matchesSearch(item) {
     if (!this.searchQuery) return true;
-    const translated = this.i18n.t(item.labelKey).toLowerCase();
+    const label = this.i18n.t(item.labelKey).toLowerCase();
     const tagsMatch = (item.tags || []).some((tag) => tag.toLowerCase().includes(this.searchQuery));
-    return translated.includes(this.searchQuery) || tagsMatch;
+    return label.includes(this.searchQuery) || tagsMatch;
   }
 
   render() {
@@ -70,8 +69,8 @@ export class CatalogMenu {
       headerBtn.type = "button";
       headerBtn.className = "menu-category-header";
       headerBtn.innerHTML = `
-        <span class="menu-category-title">${this.i18n.t(category.labelKey)}</span>
-        <span class="menu-chevron">${isOpen ? "▾" : "▸"}</span>
+        <span>${this.i18n.t(category.labelKey)}</span>
+        <span>${isOpen ? "▾" : "▸"}</span>
       `;
       headerBtn.addEventListener("click", () => {
         if (this.openCategories.has(category.id)) {
@@ -95,7 +94,7 @@ export class CatalogMenu {
         itemBtn.type = "button";
         itemBtn.className = `menu-item ${isActive ? "is-active" : ""}`;
         itemBtn.innerHTML = `
-          <span class="menu-item-label">${this.i18n.t(item.labelKey)}</span>
+          <span>${this.i18n.t(item.labelKey)}</span>
           ${item.plan === "pro" ? `<span class="badge-pro">${this.i18n.t("ui.proBadge")}</span>` : ""}
         `;
 
@@ -106,15 +105,11 @@ export class CatalogMenu {
             this.activeShapeId = item.id;
           }
           if (window.innerWidth <= 900) {
-            this.sidebarEl.classList.remove("is-mobile-open");
+            this.sidebarEl?.classList.remove("is-mobile-open");
+            document.getElementById("mobileBackdrop")?.classList.remove("is-visible");
           }
           this.render();
-          this.onSelect?.({
-            categoryId: category.id,
-            item,
-            activeToolId: this.activeToolId,
-            activeShapeId: this.activeShapeId,
-          });
+          this.onSelect?.({ categoryId: category.id, item });
         });
 
         listEl.appendChild(itemBtn);
@@ -126,7 +121,7 @@ export class CatalogMenu {
     });
 
     if (totalMatches === 0) {
-      this.containerEl.innerHTML = `<div class="menu-empty">${this.i18n.t("ui.noResults")}</div>`;
+      this.containerEl.innerHTML = `<div style="padding:12px;color:var(--text-muted);font-size:0.84rem;">${this.i18n.t("ui.noResults")}</div>`;
     }
   }
 }
