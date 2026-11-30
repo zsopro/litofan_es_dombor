@@ -1,8 +1,10 @@
 * js/threeViewport.js
- * Asztali és mobil Three.js / WebGL előnézeti renderelő.
- * Kezeli a desktop Chrome/Edge ANGLE/EGL/GPU hibákat, több WebGL inicializálási
- * módot és tiszta 2D magasságtér-előnézeti tartalékot (fallback) biztosít, ha az adott
- * számítógépes böngészőben nincs elérhető WebGL driver/kontextus.
+ * Kompatibilis Three.js / WebGL előnézeti renderelő.
+ * Megpróbálja elkerülni a Three.js saját kontextus-létrehozási buktatóit:
+ * először egyszerű, alapértelmezett opciókkal (antialias: false, failIfMajorPerformanceCaveat: false,
+ * powerPreference: "default") próbál kontextust nyitni a tényleges cél-canvasen,
+ * csak szükség esetén lép tovább más beállításokra, és ha a böngésző tényleg megtagadja
+ * a WebGL-t, tiszta 2D magasságtér-előnézetre vált hiba nélkül.
  */
 
 import * as THREE from "three";
@@ -20,7 +22,6 @@ export class ThreeViewport {
     this.lastHeightData = null;
     this.lastMaterialPreset = "pla_white";
     this._rafId = null;
-    this._failureReason = "";
 
     this.init();
   }
@@ -30,7 +31,7 @@ export class ThreeViewport {
     const width = Math.max(1, this.containerEl.clientWidth || 640);
     const height = Math.max(1, this.containerEl.clientHeight || 400);
 
-    const renderer = this.createResilientRenderer(width, height);
+    const renderer = this.createCompatibleRenderer(width, height);
     if (!renderer) {
       this.webglAvailable = false;
       this.renderFallbackView();
@@ -62,7 +63,6 @@ export class ThreeViewport {
     dom.addEventListener("webglcontextlost", (event) => {
       event.preventDefault();
       this.webglAvailable = false;
-      this._failureReason = "WebGL kontextus megszakadt (context lost).";
       this.renderFallbackView();
     }, false);
 
@@ -93,58 +93,62 @@ export class ThreeViewport {
   }
 
   /**
-   * Több lépcsős WebGL inicializálás: különböző kontextus-opciókkal és canvas-példányokkal
-   * próbálkozik, hogy elkerülje az ANGLE/EGL driver-hibákat ahol lehetséges.
+   * Egyszerű, alapvető WebGL opciókkal indul, amik a legtöbb GPU/ANGLE drivernél
+   * kevésbé akadnak el (kerüli a túl szigorú antialias / shadow / context paramétereket).
    */
-  createResilientRenderer(width, height) {
-    const contextOptionsList = [
-      { antialias: true, powerPreference: "default", failIfMajorPerformanceCaveat: false, preserveDrawingBuffer: true, alpha: false },
-      { antialias: false, powerPreference: "low-power", failIfMajorPerformanceCaveat: false, preserveDrawingBuffer: true, alpha: false },
-      { antialias: false, powerPreference: "high-performance", failIfMajorPerformanceCaveat: false, preserveDrawingBuffer: false, alpha: false }
+  createCompatibleRenderer(width, height) {
+    const rendererConfigs = [
+      { antialias: false, failIfMajorPerformanceCaveat: false, powerPreference: "default" },
+      { antialias: false, failIfMajorPerformanceCaveat: false, powerPreference: "low-power" },
+      { antialias: true, failIfMajorPerformanceCaveat: false, powerPreference: "default" }
     ];
 
-    const contextTypes = ["webgl2", "webgl", "experimental-webgl"];
-
-    for (const opts of contextOptionsList) {
+    for (const cfg of rendererConfigs) {
       const canvas = document.createElement("canvas");
       canvas.width = width;
       canvas.height = height;
-
-      for (const ctxType of contextTypes) {
-        try {
-          const gl = canvas.getContext(ctxType, opts);
-          if (!gl) continue;
-
-          const renderer = new THREE.WebGLRenderer({
-            canvas,
-            context: gl,
-            antialias: opts.antialias,
-            powerPreference: opts.powerPreference,
-            preserveDrawingBuffer: opts.preserveDrawingBuffer,
-            alpha: opts.alpha
-          });
-
-          if (renderer.getContext()) {
-            return renderer;
-          }
-        } catch (err) {
-          this._failureReason = err?.message || String(err);
+      try {
+        const renderer = new THREE.WebGLRenderer({
+          canvas,
+          antialias: cfg.antialias,
+          failIfMajorPerformanceCaveat: cfg.failIfMajorPerformanceCaveat,
+          powerPreference: cfg.powerPreference
+        });
+        if (renderer && renderer.getContext()) {
+          return renderer;
         }
+      } catch (_) {
+        // Következő konfiguráció kipróbálása
       }
     }
 
-    // Végső próbálkozás közvetlenül a Three.js WebGLRenderer konstruktorral
-    try {
-      const fallbackRenderer = new THREE.WebGLRenderer({
-        antialias: false,
-        powerPreference: "low-power",
-        failIfMajorPerformanceCaveat: false
-      });
-      if (fallbackRenderer.getContext()) {
-        return fallbackRenderer;
+    // Kézi kontextus-nyitás (webgl2 -> webgl -> experimental-webgl) minimális opciókkal
+    const manualOpts = [
+      { failIfMajorPerformanceCaveat: false, antialias: false },
+      { failIfMajorPerformanceCaveat: false }
+    ];
+    const apiNames = ["webgl2", "webgl", "experimental-webgl"];
+
+    for (const opts of manualOpts) {
+      const canvas = document.createElement("canvas");
+      canvas.width = width;
+      canvas.height = height;
+      for (const api of apiNames) {
+        try {
+          const gl = canvas.getContext(api, opts);
+          if (!gl) continue;
+          const renderer = new THREE.WebGLRenderer({
+            canvas,
+            context: gl,
+            antialias: Boolean(opts.antialias)
+          });
+          if (renderer && renderer.getContext()) {
+            return renderer;
+          }
+        } catch (_) {
+          // Következő próbálkozás
+        }
       }
-    } catch (err) {
-      this._failureReason = err?.message || "FEATURE_FAILURE_EGL_NO_CONFIG / WebGL driver nem elérhető";
     }
 
     return null;
@@ -158,27 +162,23 @@ export class ThreeViewport {
         background:radial-gradient(circle at center,#182030 0%,#0f131b 100%);color:#e2e8f0;
       ">
         <div style="font-size:0.95rem;font-weight:600;color:#93c5fd;">
-          3D WebGL előnézet ezen a számítógépes böngészőn nem indítható el
+          3D WebGL előnézet ezen a böngészőn nem indítható el
         </div>
         <div style="font-size:0.8rem;max-width:520px;line-height:1.45;color:#9aa6bc;">
-          A böngésző GPU / ANGLE rétege nem tudott WebGL kontextust létrehozni (gyakori ok: letiltott hardveres gyorsítás,
-          régi/hiányzó GPU driver vagy böngésző ANGLE beállítás). A beállítások, az alakzatok és az
-          <strong>STL letöltés</strong> teljes értékűen működik.
+          A böngésző grafikus rétege (ANGLE / EGL / GPU driver) nem tudott WebGL kontextust nyitni.
+          A beállítások, az alakzatok és az <strong>STL letöltés</strong> továbbra is működik.
         </div>
         <canvas id="fallbackReliefCanvas" width="320" height="210" style="
           border:1px solid #283246;border-radius:10px;background:#11151d;max-width:100%;
         "></canvas>
-        <div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:2px;">
-          <button type="button" id="retryWebglBtn" style="
-            padding:6px 12px;border-radius:7px;border:1px solid #3b82f6;
-            background:rgba(59,130,246,0.2);color:#dbeafe;font-size:0.78rem;cursor:pointer;
-          ">WebGL újrapróbálása</button>
-        </div>
+        <button type="button" id="retryWebglBtn" style="
+          padding:6px 12px;border-radius:7px;border:1px solid #3b82f6;
+          background:rgba(59,130,246,0.2);color:#dbeafe;font-size:0.78rem;cursor:pointer;
+        ">WebGL újrapróbálása</button>
       </div>
     `;
 
-    const retryBtn = this.containerEl.querySelector("#retryWebglBtn");
-    retryBtn?.addEventListener("click", () => {
+    this.containerEl.querySelector("#retryWebglBtn")?.addEventListener("click", () => {
       this.init();
     });
 
