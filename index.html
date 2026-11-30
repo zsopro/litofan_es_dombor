@@ -1,0 +1,568 @@
+<!-- ==========================================================================
+   FÁJL ÖSSZEFOGLALÓ (HU):
+   A 3D Litofán & Érme Dombormű STL Stúdió fő HTML oldala. Tartalmazza a
+   fejlécet, a bal oldali vezérlőpanelt (Litofán és Érme/Medál módokkal), a
+   jobboldali élő 2D és 3D előnézeti nézeteket, és betölti a `main.js`
+   ES modult.
+   ========================================================================== -->
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>3D Litofán &amp; Dombormű STL Stúdió</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header>
+    <div>
+      <h1>3D Litofán &amp; Dombormű STL Stúdió</h1>
+      <p>Képből 3D nyomtatható átvilágítós litofán vagy kétoldalas dombormű érme / medál készítése</p>
+    </div>
+
+    <div style="display:flex; flex-wrap:wrap; align-items:center; gap:10px;">
+      <nav class="group-nav" aria-label="Műveleti oldal váltó">
+        <button type="button" id="pageTabLit" class="tab-btn active">1. Litofán generátor</button>
+        <button type="button" id="pageTabCoin" class="tab-btn">2. Érme / Medál dombormű</button>
+      </nav>
+      <div id="meshStats" class="val-badge">Kép betöltésére vár...</div>
+    </div>
+  </header>
+
+  <div class="container">
+    <aside class="card">
+      <div id="dropzone" class="dropzone">
+        <input type="file" id="imageInput" class="visually-hidden-file" accept="image/*" />
+        <div class="file-picker-row">
+          <button type="button" id="fileChooseBtn" class="file-choose-btn">Fájl kiválasztása</button>
+          <div id="selectedFileName" class="file-name-empty">Nincs fájl kiválasztva</div>
+        </div>
+        <div class="hint">Válassz képet (JPG, PNG, WEBP) vagy húzd ide</div>
+      </div>
+
+      <div class="under-upload-op">
+        <div class="param-row" style="margin-bottom:2px;">
+          <span class="label-with-info">
+            <label style="font-weight:600; font-size:0.86rem;">Műveleti mód (kép alatt)</label>
+            <span class="info-wrap" data-info="Válaszd ki, hogy átvilágítós litofánt vagy kétoldalas kör alakú dombormű érmét / medált szeretnél készíteni." data-rec="Litofán (STL) vagy Érme / Medál (STL) a cél szerint"></span>
+          </span>
+          <span class="val-badge" id="activeOpBadge">Litofán</span>
+        </div>
+        <div class="op-switch-row">
+          <button type="button" id="opChoiceLit" class="op-choice active-lit">Litofán (STL)</button>
+          <button type="button" id="opChoiceCoin" class="op-choice">Érme / Medál (STL)</button>
+        </div>
+      </div>
+
+      <div id="litControls">
+        <h2 style="margin-top:0;">1. Méretek és vastagság (mm)</h2>
+
+        <div class="param-group">
+          <div class="param-row">
+            <span class="label-with-info">
+              <label for="widthMm">Szélesség (mm)</label>
+              <span class="info-wrap" data-info="A litofán képmezőjének vízszintes mérete milliméterben (a keret ezen felül adódik hozzá)." data-rec="100 mm"></span>
+            </span>
+            <input type="number" id="widthMm" value="100" min="15" max="300" step="1" />
+          </div>
+        </div>
+
+        <div class="param-group">
+          <div class="param-row">
+            <span class="label-with-info">
+              <label for="heightMm">Magasság (mm)</label>
+              <span class="info-wrap" data-info="A litofán képmezőjének függőleges mérete milliméterben." data-rec="75 mm (vagy képarány szerint automatikus)"></span>
+            </span>
+            <input type="number" id="heightMm" value="75" min="15" max="300" step="1" />
+          </div>
+          <div class="checkbox-row">
+            <input type="checkbox" id="lockAspect" checked />
+            <label for="lockAspect">Képarány megtartása</label>
+            <span class="info-wrap" data-info="Megakadályozza a kép torzulását: a szélesség vagy magasság átírásakor automatikusan arányosan igazítja a másik oldalt." data-rec="Bejelölve (aktív)"></span>
+          </div>
+        </div>
+
+        <div class="param-group">
+          <div class="param-row">
+            <span class="label-with-info">
+              <label for="minThick">Legvékonyabb rész (fényes rész, mm)</label>
+              <span class="info-wrap" data-info="Itt engedi át legjobban a fényt a litofán. Túl vékony értéknél sérülékeny vagy lyukacsos lehet." data-rec="0.80 mm"></span>
+            </span>
+            <span class="num-input-wrap">
+              <input type="number" id="minThickNum" min="0.4" max="2.5" step="0.05" value="0.80" aria-label="Legvékonyabb rész (mm)" />
+              <span class="unit-label">mm</span>
+            </span>
+          </div>
+          <input type="range" id="minThick" min="0.4" max="2.5" step="0.05" value="0.8" />
+        </div>
+
+        <div class="param-group">
+          <div class="param-row">
+            <span class="label-with-info">
+              <label for="maxThick">Legvastagabb rész (sötét rész, mm)</label>
+              <span class="info-wrap" data-info="Itt szűri legjobban a fényt a modell, így ezek lesznek a sötétebb árnyékok átvilágításkor." data-rec="3.20 mm"></span>
+            </span>
+            <span class="num-input-wrap">
+              <input type="number" id="maxThickNum" min="1.2" max="8.0" step="0.1" value="3.20" aria-label="Legvastagabb rész (mm)" />
+              <span class="unit-label">mm</span>
+            </span>
+          </div>
+          <input type="range" id="maxThick" min="1.2" max="8.0" step="0.1" value="3.2" />
+        </div>
+
+        <div class="param-group">
+          <div class="param-row">
+            <span class="label-with-info">
+              <label for="borderMm">Keretszélesség (mm)</label>
+              <span class="info-wrap" data-info="A kép külső pereme körül futó merevítő keret szélessége. 0 mm esetén nincs külön perem." data-rec="3.0 mm"></span>
+            </span>
+            <span class="num-input-wrap">
+              <input type="number" id="borderMmNum" min="0" max="15" step="0.5" value="3.0" aria-label="Keretszélesség (mm)" />
+              <span class="unit-label">mm</span>
+            </span>
+          </div>
+          <input type="range" id="borderMm" min="0" max="15" step="0.5" value="3.0" />
+        </div>
+
+        <div class="param-group">
+          <div class="param-row">
+            <span class="label-with-info">
+              <label for="borderHeightMm">Keret vastagsága (mm)</label>
+              <span class="info-wrap" data-info="A külső perem Z-magassága. Stabilabb tartást és szebb keretezést ad a vékony litofán lapnak." data-rec="3.6 mm"></span>
+            </span>
+            <span class="num-input-wrap">
+              <input type="number" id="borderHeightMmNum" min="1.0" max="10.0" step="0.2" value="3.6" aria-label="Keret vastagsága (mm)" />
+              <span class="unit-label">mm</span>
+            </span>
+          </div>
+          <input type="range" id="borderHeightMm" min="1.0" max="10.0" step="0.2" value="3.6" />
+        </div>
+
+        <h2>2. Litofán optika és pozícionálás</h2>
+
+        <div class="param-group">
+          <div class="param-row">
+            <span class="label-with-info">
+              <label for="colorMode">Litofán színmód</label>
+              <span class="info-wrap" data-info="Fekete-fehér: klasszikus egyszínű litofán. Színes: színminta-paletta. Színes háttér nyomtatása: tükrözött hátoldali nyomat készítése." data-rec="Fekete-fehér"></span>
+            </span>
+            <select id="colorMode">
+              <option value="bw" selected>Fekete-fehér</option>
+              <option value="color">Színes</option>
+              <option value="color_bg">Színes háttér nyomtatása</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="param-group">
+          <div class="param-row">
+            <span class="label-with-info">
+              <label for="reliefMode">Fényáteresztés módja</label>
+              <span class="info-wrap" data-info="Standard módnál a világos képrészletek vékonyabbak (több fényt engednek át), az invertált mód megfordítja ezt." data-rec="Standard (világos = vékony)"></span>
+            </span>
+            <select id="reliefMode">
+              <option value="standard" selected>Standard (világos = vékony)</option>
+              <option value="inverted">Invertált (világos = vastag)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="param-group">
+          <div class="param-row">
+            <span class="label-with-info">
+              <label for="imgOffsetX">Kép eltolása (X)</label>
+              <span class="info-wrap" data-info="A kép vízszintes középpontját tolja el balra vagy jobbra a kereten belül százalékban." data-rec="0 %"></span>
+            </span>
+            <span class="num-input-wrap">
+              <input type="number" id="imgOffsetXNum" min="-50" max="50" step="1" value="0" aria-label="Kép eltolása (X)" />
+              <span class="unit-label">%</span>
+            </span>
+          </div>
+          <input type="range" id="imgOffsetX" min="-50" max="50" step="1" value="0" />
+        </div>
+
+        <div class="param-group">
+          <div class="param-row">
+            <span class="label-with-info">
+              <label for="imgOffsetY">Kép eltolása (Y)</label>
+              <span class="info-wrap" data-info="A kép függőleges középpontját tolja el le vagy fel a kereten belül százalékban." data-rec="0 %"></span>
+            </span>
+            <span class="num-input-wrap">
+              <input type="number" id="imgOffsetYNum" min="-50" max="50" step="1" value="0" aria-label="Kép eltolása (Y)" />
+              <span class="unit-label">%</span>
+            </span>
+          </div>
+          <input type="range" id="imgOffsetY" min="-50" max="50" step="1" value="0" />
+        </div>
+
+        <div class="param-group">
+          <div class="param-row">
+            <span class="label-with-info">
+              <label for="imgZoom">Kép közelítése (nagyítás)</label>
+              <span class="info-wrap" data-info="Belenagyít a képbe (100% = teljes kép, magasabb érték = ráközelítés egy részletre az X/Y eltolással kombinálva)." data-rec="100 %"></span>
+            </span>
+            <span class="num-input-wrap">
+              <input type="number" id="imgZoomNum" min="100" max="300" step="5" value="100" aria-label="Kép közelítése (nagyítás)" />
+              <span class="unit-label">%</span>
+            </span>
+          </div>
+          <input type="range" id="imgZoom" min="100" max="300" step="5" value="100" />
+        </div>
+
+        <div class="param-group">
+          <div class="param-row">
+            <span class="label-with-info">
+              <label for="gamma">Gamma korrekció</label>
+              <span class="info-wrap" data-info="A középtónusok fényesség-átmenetét görbíti. 1.0 alatt kiemeli a sötét részleteket, 1.0 felett világosít." data-rec="1.00"></span>
+            </span>
+            <span class="num-input-wrap">
+              <input type="number" id="gammaNum" min="0.3" max="2.5" step="0.05" value="1.00" aria-label="Gamma korrekció" />
+            </span>
+          </div>
+          <input type="range" id="gamma" min="0.3" max="2.5" step="0.05" value="1.0" />
+        </div>
+
+        <div class="param-group">
+          <div class="param-row">
+            <span class="label-with-info">
+              <label for="contrast">Kontraszt erősítés</label>
+              <span class="info-wrap" data-info="Növeli vagy csökkenti a világos és sötét részek közötti magasságkülönbséget." data-rec="1.00"></span>
+            </span>
+            <span class="num-input-wrap">
+              <input type="number" id="contrastNum" min="0.5" max="2.0" step="0.05" value="1.00" aria-label="Kontraszt erősítés" />
+            </span>
+          </div>
+          <input type="range" id="contrast" min="0.5" max="2.0" step="0.05" value="1.0" />
+        </div>
+
+        <div class="param-group">
+          <div class="param-row">
+            <span class="label-with-info">
+              <label for="smoothRadius">Simítás (pixel)</label>
+              <span class="info-wrap" data-info="Csökkenti a pixeles lépcsőzetességet és a fotózaj okozta apró hibákat a 3D felületen." data-rec="1.00 px"></span>
+            </span>
+            <span class="num-input-wrap">
+              <input type="number" id="smoothRadiusNum" min="0" max="4" step="0.25" value="1.00" aria-label="Simítás (pixel)" />
+              <span class="unit-label">px</span>
+            </span>
+          </div>
+          <input type="range" id="smoothRadius" min="0" max="4" step="0.25" value="1.0" />
+        </div>
+
+        <div class="checkbox-row">
+          <input type="checkbox" id="mirrorX" />
+          <label for="mirrorX">Vízszintes tükrözés (hátulról nézett litofánhoz)</label>
+          <span class="info-wrap" data-info="Ha a litofánt a hátoldaláról fogod nézni vagy hátulra ragasztasz színes képet, vízszintesen tükrözi a domborművet." data-rec="Kikapcsolva (elölnézethez)"></span>
+        </div>
+
+        <h2>3. Hálófelbontás és forma</h2>
+
+        <div class="param-group">
+          <div class="param-row">
+            <span class="label-with-info">
+              <label for="shapeOutline">Alakzat</label>
+              <span class="info-wrap" data-info="A litofán külső körvonalának geometrikus formája." data-rec="Négyzet / Téglalap"></span>
+            </span>
+            <select id="shapeOutline">
+              <option value="rect" selected>Négyzet / Téglalap</option>
+              <option value="circle">Kör</option>
+              <option value="triangle">Háromszög</option>
+              <option value="parallelogram">Paralelogramma</option>
+              <option value="hexagon">Hatszög</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="param-group">
+          <div class="param-row">
+            <span class="label-with-info">
+              <label for="gridCols">Háló felbontása (oszlopok)</label>
+              <span class="info-wrap" data-info="Megadja, hány mintavételi oszlopból álljon az STL 3D háló. Nagyobb érték finomabb, de nagyobb STL fájlt ad." data-rec="220"></span>
+            </span>
+            <span class="num-input-wrap">
+              <input type="number" id="gridColsNum" min="80" max="420" step="10" value="220" aria-label="Háló felbontása (oszlopok)" />
+            </span>
+          </div>
+          <input type="range" id="gridCols" min="80" max="420" step="10" value="220" />
+          <div class="hint">Magasabb érték = szebb STL részlet, nagyobb fájl</div>
+        </div>
+
+        <div class="param-group">
+          <div class="param-row">
+            <span class="label-with-info">
+              <label for="shapeMode">Forma</label>
+              <span class="info-wrap" data-info="Síklapos lap vagy hengeresen ívelt forma (pl. lámpabúra / álló képhez)." data-rec="Síklapos litofán"></span>
+            </span>
+            <select id="shapeMode">
+              <option value="flat" selected>Síklapos litofán</option>
+              <option value="curved">Ívelt litofán (hengeres ív)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="param-group" id="curveGroup" style="display: none;">
+          <div class="param-row">
+            <span class="label-with-info">
+              <label for="curveAngle">Ívszög (fok)</label>
+              <span class="info-wrap" data-info="Az ívelt litofán hajlítási szöge fokokban (nagyobb szög erősebb ívet eredményez)." data-rec="60 °"></span>
+            </span>
+            <span class="num-input-wrap">
+              <input type="number" id="curveAngleNum" min="15" max="150" step="5" value="60" aria-label="Ívszög (fok)" />
+              <span class="unit-label">°</span>
+            </span>
+          </div>
+          <input type="range" id="curveAngle" min="15" max="150" step="5" value="60" />
+        </div>
+
+        <button id="generateBtn" class="btn btn-primary" disabled>Litofán STL generálása és letöltése</button>
+      </div>
+
+      <div id="coinControls" class="coin-controls" style="display:none;">
+        <h2 class="coin-title" style="margin-top:0;">1. Érme / Medál méretei</h2>
+
+        <div class="param-group">
+          <div class="param-row">
+            <span class="label-with-info">
+              <label for="coinDiameter">Átmérő (diameter_mm)</label>
+              <span class="info-wrap" data-info="Az érme vagy medál teljes külső átmérője milliméterben." data-rec="60.0 mm"></span>
+            </span>
+            <span class="num-input-wrap">
+              <input type="number" id="coinDiameterNum" min="20" max="160" step="1" value="60.0" />
+              <span class="unit-label">mm</span>
+            </span>
+          </div>
+          <input type="range" id="coinDiameter" min="20" max="160" step="1" value="60" />
+        </div>
+
+        <div class="param-group">
+          <div class="param-row">
+            <span class="label-with-info">
+              <label for="coinBaseThick">Alaplap vastagság (base_thickness_mm)</label>
+              <span class="info-wrap" data-info="A központi mag vastagsága milliméterben az elülső és hátulsó dombormű között." data-rec="2.40 mm"></span>
+            </span>
+            <span class="num-input-wrap">
+              <input type="number" id="coinBaseThickNum" min="0.8" max="8.0" step="0.1" value="2.40" />
+              <span class="unit-label">mm</span>
+            </span>
+          </div>
+          <input type="range" id="coinBaseThick" min="0.8" max="8.0" step="0.1" value="2.4" />
+        </div>
+
+        <div class="param-group">
+          <div class="param-row">
+            <span class="label-with-info">
+              <label for="coinReliefDepth">Dombormű kiemelkedés (relief_depth_mm)</label>
+              <span class="info-wrap" data-info="A dombormű maximális kiemelkedése oldalanként (+Z és -Z irányban) milliméterben." data-rec="1.80 mm"></span>
+            </span>
+            <span class="num-input-wrap">
+              <input type="number" id="coinReliefDepthNum" min="0.2" max="5.0" step="0.1" value="1.80" />
+              <span class="unit-label">mm</span>
+            </span>
+          </div>
+          <input type="range" id="coinReliefDepth" min="0.2" max="5.0" step="0.1" value="1.8" />
+        </div>
+
+        <div class="param-group">
+          <div class="param-row">
+            <span class="label-with-info">
+              <label for="coinResolution">Háló felbontás (resolution)</label>
+              <span class="info-wrap" data-info="A kör alakú rács felbontása. Magasabb érték részletesebb domborművet ad, de lassabb generálással jár." data-rec="180"></span>
+            </span>
+            <span class="num-input-wrap">
+              <input type="number" id="coinResolutionNum" min="90" max="320" step="10" value="180" />
+            </span>
+          </div>
+          <input type="range" id="coinResolution" min="90" max="320" step="10" value="180" />
+          <div class="hint">140–240 gyors és részletes STL-t ad.</div>
+        </div>
+
+        <h2 class="coin-title">2. Margó, szegélygyűrű és dombormű</h2>
+
+        <div class="param-group">
+          <div class="param-row">
+            <span class="label-with-info">
+              <label for="coinMarginFactor">Kép arány / margó (margin_factor)</label>
+              <span class="info-wrap" data-info="A kép arányos méretezése a körön belül (pl. 0.82 = a hosszabb oldal a felbontás 82%-a, körben margóval)." data-rec="0.82"></span>
+            </span>
+            <span class="num-input-wrap">
+              <input type="number" id="coinMarginFactorNum" min="0.40" max="1.00" step="0.02" value="0.82" />
+            </span>
+          </div>
+          <input type="range" id="coinMarginFactor" min="0.40" max="1.00" step="0.02" value="0.82" />
+        </div>
+
+        <div class="param-group">
+          <div class="param-row">
+            <span class="label-with-info">
+              <label for="coinRimInner">Szegély belső sugár (rim_inner_radius)</label>
+              <span class="info-wrap" data-info="A körkörös szegélygyűrű belső határa normalizált sugárban (0.0–1.0). Ezzel állítható a perem szélessége." data-rec="0.80"></span>
+            </span>
+            <span class="num-input-wrap">
+              <input type="number" id="coinRimInnerNum" min="0.50" max="0.98" step="0.01" value="0.80" />
+            </span>
+          </div>
+          <input type="range" id="coinRimInner" min="0.50" max="0.98" step="0.01" value="0.80" />
+        </div>
+
+        <div class="param-group">
+          <div class="param-row">
+            <span class="label-with-info">
+              <label for="coinRimOuter">Szegély külső sugár (rim_outer_radius)</label>
+              <span class="info-wrap" data-info="A körkörös szegélygyűrű külső határa normalizált sugárban (legfeljebb 1.00, az érme széléig)." data-rec="0.99"></span>
+            </span>
+            <span class="num-input-wrap">
+              <input type="number" id="coinRimOuterNum" min="0.60" max="1.00" step="0.01" value="0.99" />
+            </span>
+          </div>
+          <input type="range" id="coinRimOuter" min="0.60" max="1.00" step="0.01" value="0.99" />
+        </div>
+
+        <div class="param-group">
+          <div class="param-row">
+            <span class="label-with-info">
+              <label for="coinRimBoost">Szegély kiemelés (rim_height_boost)</label>
+              <span class="info-wrap" data-info="A szegélygyűrű minimális kiemelkedési szintje a normalizált magasságtartományban (0.0–1.2)." data-rec="0.72"></span>
+            </span>
+            <span class="num-input-wrap">
+              <input type="number" id="coinRimBoostNum" min="0.00" max="1.20" step="0.02" value="0.72" />
+            </span>
+          </div>
+          <input type="range" id="coinRimBoost" min="0.00" max="1.20" step="0.02" value="0.72" />
+        </div>
+
+        <div class="param-group">
+          <div class="param-row">
+            <span class="label-with-info">
+              <label for="coinReliefSign">Dombormű irány</label>
+              <span class="info-wrap" data-info="Domború: a világos tónusok emelkednek ki. Vésett / invertált: a sötét tónusok emelkednek ki." data-rec="Domború (világos = kiemelkedő)"></span>
+            </span>
+            <select id="coinReliefSign">
+              <option value="raised" selected>Domború (világos = kiemelkedő)</option>
+              <option value="engraved">Vésett / invertált (sötét = kiemelkedő)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="checkbox-row">
+          <input type="checkbox" id="coinMirrorBack" />
+          <label for="coinMirrorBack">Hátoldali dombormű vízszintes tükrözése</label>
+          <span class="info-wrap" data-info="Vízszintesen megfordítja a hátoldali (-Z) domborművet, így megfordítva kézben tartva is jól olvasható/nézhető marad." data-rec="Kikapcsolva"></span>
+        </div>
+
+        <button id="generateCoinBtn" class="btn btn-gold" disabled>Érme / Medál STL generálása és letöltése</button>
+      </div>
+
+      <div id="statusBox" class="status">Tölts be egy képet a kezdéshez.</div>
+    </aside>
+
+    <main id="litPage" class="card">
+      <h2>Élő előnézet — Litofán</h2>
+      <div class="previews">
+        <div>
+          <div class="param-row">
+            <label>Szimulált átvilágítási kép</label>
+            <span class="val-badge">Háttérfénykép</span>
+          </div>
+          <div class="canvas-box">
+            <canvas id="litCanvas" class="preview-2d"></canvas>
+          </div>
+          <div class="hint">Közelítő kép arról, hogyan engedi át a fényt a nyomtatott litofán.</div>
+        </div>
+
+        <div>
+          <div class="param-row">
+            <label>Feldolgozott magasságtérkép</label>
+            <span class="val-badge" id="thickRangeBadge">0.80–3.20 mm</span>
+          </div>
+          <div class="canvas-box">
+            <canvas id="heightCanvas" class="preview-2d"></canvas>
+          </div>
+          <div class="hint" id="heightHint">Világosabb = nagyobb Z magasság (a kiválasztott mód szerint).</div>
+        </div>
+      </div>
+
+      <div id="colorPalettePanel" class="extra-panel" style="display: none;">
+        <h3>Színes mód — Szükséges színek</h3>
+        <div class="hint">A kép fő tónusai és a színes litofán / szűrőréteghez javasolt fő színek:</div>
+        <div id="colorSwatches" class="swatch-list"></div>
+      </div>
+
+      <div id="colorBgPanel" class="extra-panel" style="display: none;">
+        <h3>Színes háttér nyomtatása (tükrözött hátoldali kép)</h3>
+        <div class="hint">A hátoldali illesztéshez tükrözött színes kép — letölthető vagy azonnal nyomtatható.</div>
+        <div class="backing-actions">
+          <button type="button" id="downloadBackingBtn" class="btn-secondary" disabled>Színes kép letöltése (PNG)</button>
+          <button type="button" id="printBackingBtn" class="btn-secondary" disabled>Azonnali nyomtatás</button>
+        </div>
+        <div class="backing-preview-wrap">
+          <canvas id="backingCanvas"></canvas>
+        </div>
+      </div>
+
+      <div class="stl-section">
+        <div class="stl-wrapper">
+          <div class="param-row">
+            <label>3D STL minta (forgatható)</label>
+            <span class="val-badge" id="borderInfoBadge">Keret: 3.0 / 3.6 mm</span>
+          </div>
+          <div class="canvas-box stl-box">
+            <canvas id="stlCanvas" class="view-3d-canvas" width="760" height="410"></canvas>
+          </div>
+          <div class="hint">Húzd az egérrel a forgatáshoz, görgővel a nagyításhoz.</div>
+        </div>
+      </div>
+
+      <div class="hint" style="margin-top: 14px;">
+        <strong>Nyomtatási tipp:</strong> Litofánt érdemes élére állítva (a hosszabb éllel az ágyon), kis rétegmagassággal (0.12–0.16 mm), 100% kitöltéssel és világos (fehér / natúr) PLA-val nyomtatni.
+      </div>
+    </main>
+
+    <main id="coinPage" class="card" style="display:none;">
+      <h2 class="coin-title">Élő előnézet — Kétoldalas Érme / Medál Dombormű</h2>
+      <div class="previews">
+        <div>
+          <div class="param-row">
+            <label>Kiegyenlített dombormű térkép (height_norm)</label>
+            <span class="val-badge" id="coinReliefBadge">1.80 mm / oldal</span>
+          </div>
+          <div class="canvas-box">
+            <canvas id="coinReliefCanvas" class="preview-2d"></canvas>
+          </div>
+          <div class="hint">Gradiens-kiegyenlített dombormű + szegélygyűrű normalizált magasságtérképe.</div>
+        </div>
+
+        <div>
+          <div class="param-row">
+            <label>Kör alakú medál illesztés (canvas + maszk)</label>
+            <span class="val-badge" id="coinDimBadge">Ø 60.0 mm</span>
+          </div>
+          <div class="canvas-box">
+            <canvas id="coinMaskCanvas" class="preview-2d"></canvas>
+          </div>
+          <div class="hint">A belső margóval illesztett kép és a kör alakú medál maszkja.</div>
+        </div>
+      </div>
+
+      <div class="stl-section">
+        <div class="stl-wrapper">
+          <div class="param-row">
+            <label>3D Kétoldalas Érme / Medál STL minta (forgatható)</label>
+            <span class="val-badge" id="coinStatsBadge">Vízhatlan ±Z háló</span>
+          </div>
+          <div class="canvas-box stl-box">
+            <canvas id="coin3dCanvas" class="view-3d-canvas" width="760" height="410"></canvas>
+          </div>
+          <div class="hint">Húzd az egérrel a forgatáshoz, görgővel a nagyításhoz.</div>
+        </div>
+      </div>
+
+      <div class="hint" style="margin-top: 14px;">
+        <strong>Nyomtatási tipp:</strong> Érmékhez és medálokhoz finom rétegmagasság (0.08–0.12 mm), alacsony nyomtatási sebesség és selyem/metál vagy magas részletességű PLA/gyanta ajánlott.
+      </div>
+    </main>
+  </div>
+
+  <div id="printArea" aria-hidden="true"></div>
+  <script type="module" src=".js/main.js"></script>
+</body>
+</html>

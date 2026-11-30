@@ -1,0 +1,13 @@
+/ (projekt gyökér)
+├── index.html                  # Mobil-barát 2-paneles elrendezés (összecsukható bal menü + fő szerkesztő + nyelvválasztó)
+├── css/
+│   └── layout.css              # Reszponzív grid, összecsukható sidebar, mobil fiók (drawer), PRO jelvények
+├── data/
+│   └── catalog.json            # Kategorizált, kereshető készlet- és alakzatlista (Litofán, Dombor + bővíthető eszközök)
+├── locales/
+│   ├── hu.json                 # Magyar nyelvi szótár
+│   └── en.json                 # Angol nyelvi szótár (minta a többnyelvűséghez)
+└── js/
+    ├── i18n.js                 # Nyelvválasztó és dinamikus szövegfordító motor (localStorage mentéssel)
+    ├── catalogMenu.js          # A bal oldali kinyitható, kereshető menürendszer és sidebar összecsukás vezérlője
+    └── appShell.js             # Az oldal vázának összekötése (aktív eszköz/alakzat kiválasztás, események)
