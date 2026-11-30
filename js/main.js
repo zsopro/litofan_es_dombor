@@ -4,6 +4,6 @@
  * felépülése után elindítja az `initApp` függvényt.
  * ============================================================================ */
 
-import { initApp } from '.js/initApp.js';
+import { initApp } from '/initApp.js';
 
 initApp();
