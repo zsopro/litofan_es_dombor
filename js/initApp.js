@@ -4,24 +4,24 @@
  * eseménykezelőket, a `requestAnimationFrame` ütemezést és az induló nézetet.
  * ============================================================================ */
 
-import { initInfoIcons } from '.js/initInfoIcons.js';
-import { setOperation } from '.js/setOperation.js';
-import { formatPairNum } from '.js/formatPairNum.js';
-import { syncNumFromRange } from '.js/syncNumFromRange.js';
-import { syncRangeFromNum } from '.js/syncRangeFromNum.js';
-import { updateBadges } from '.js/updateBadges.js';
-import { setStatus } from '.js/setStatus.js';
-import { syncHeightFromWidth } from '.js/syncHeightFromWidth.js';
-import { syncWidthFromHeight } from '.js/syncWidthFromHeight.js';
-import { applyRecommendedDefaultsOnLoad } from '.js/applyRecommendedDefaultsOnLoad.js';
-import { handleFile } from '.js/handleFile.js';
-import { renderLitPreviews } from '.js/renderLitPreviews.js';
-import { renderCoinPreviews } from '.js/renderCoinPreviews.js';
-import { renderActive3D } from '.js/renderActive3D.js';
-import { generateBinarySTL } from '.js/generateBinarySTL.js';
-import { generateCoinBinarySTL } from '.js/generateCoinBinarySTL.js';
-import { downloadBackingImage } from '.js/downloadBackingImage.js';
-import { printBackingImage } from '.js/printBackingImage.js';
+import { initInfoIcons } from './initInfoIcons.js';
+import { setOperation } from './setOperation.js';
+import { formatPairNum } from './formatPairNum.js';
+import { syncNumFromRange } from './syncNumFromRange.js';
+import { syncRangeFromNum } from './syncRangeFromNum.js';
+import { updateBadges } from './updateBadges.js';
+import { setStatus } from './setStatus.js';
+import { syncHeightFromWidth } from './syncHeightFromWidth.js';
+import { syncWidthFromHeight } from './syncWidthFromHeight.js';
+import { applyRecommendedDefaultsOnLoad } from './applyRecommendedDefaultsOnLoad.js';
+import { handleFile } from './handleFile.js';
+import { renderLitPreviews } from './renderLitPreviews.js';
+import { renderCoinPreviews } from './renderCoinPreviews.js';
+import { renderActive3D } from './renderActive3D.js';
+import { generateBinarySTL } from './generateBinarySTL.js';
+import { generateCoinBinarySTL } from './generateCoinBinarySTL.js';
+import { downloadBackingImage } from './downloadBackingImage.js';
+import { printBackingImage } from './printBackingImage.js';
 
 export function initApp() {
   // Böngésző alapértelmezett fájl-lehúzás megakadályozása
