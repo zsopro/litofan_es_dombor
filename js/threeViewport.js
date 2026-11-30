@@ -1,4 +1,4 @@
-/* js/threeViewport.js
+/*** js/threeViewport.js
  * Kompatibilis Three.js / WebGL előnézeti renderelő.
  * Megpróbálja elkerülni a Three.js saját kontextus-létrehozási buktatóit:
  * először egyszerű, alapértelmezett opciókkal (antialias: false, failIfMajorPerformanceCaveat: false,
