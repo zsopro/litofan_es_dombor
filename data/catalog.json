@@ -1,0 +1,286 @@
+{
+  "categories": [
+    {
+      "id": "generators",
+      "labelKey": "cat.generators",
+      "defaultOpen": true,
+      "items": [
+        {
+          "id": "emboss",
+          "labelKey": "tool.emboss",
+          "plan": "free",
+          "tags": [
+            "dombor",
+            "emboss",
+            "stl"
+          ]
+        },
+        {
+          "id": "lithophane",
+          "labelKey": "tool.lithophane",
+          "plan": "free",
+          "tags": [
+            "litofan",
+            "lithophane",
+            "stl"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "shapes_basic",
+      "labelKey": "cat.shapes_basic",
+      "defaultOpen": true,
+      "items": [
+        {
+          "id": "rect",
+          "labelKey": "shape.rect",
+          "plan": "free",
+          "tags": [
+            "teglalap",
+            "negyzet",
+            "rect"
+          ]
+        },
+        {
+          "id": "rect_rounded",
+          "labelKey": "shape.rect_rounded",
+          "plan": "free",
+          "tags": [
+            "lekerekitett",
+            "rounded"
+          ]
+        },
+        {
+          "id": "circle",
+          "labelKey": "shape.circle",
+          "plan": "free",
+          "tags": [
+            "kor",
+            "circle"
+          ]
+        },
+        {
+          "id": "oval",
+          "labelKey": "shape.oval",
+          "plan": "free",
+          "tags": [
+            "ovalis",
+            "ellipszis",
+            "oval"
+          ]
+        },
+        {
+          "id": "triangle",
+          "labelKey": "shape.triangle",
+          "plan": "free",
+          "tags": [
+            "haromszog",
+            "triangle"
+          ]
+        },
+        {
+          "id": "rhombus",
+          "labelKey": "shape.rhombus",
+          "plan": "free",
+          "tags": [
+            "rombusz",
+            "deltoid"
+          ]
+        },
+        {
+          "id": "trapezoid",
+          "labelKey": "shape.trapezoid",
+          "plan": "free",
+          "tags": [
+            "trapez",
+            "paralelogramma"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "shapes_polygons",
+      "labelKey": "cat.shapes_polygons",
+      "defaultOpen": false,
+      "items": [
+        {
+          "id": "pentagon",
+          "labelKey": "shape.pentagon",
+          "plan": "free",
+          "tags": [
+            "otszog",
+            "pentagon"
+          ]
+        },
+        {
+          "id": "hexagon",
+          "labelKey": "shape.hexagon",
+          "plan": "free",
+          "tags": [
+            "hatszog",
+            "hexagon"
+          ]
+        },
+        {
+          "id": "heptagon",
+          "labelKey": "shape.heptagon",
+          "plan": "pro",
+          "tags": [
+            "hetszog",
+            "heptagon"
+          ]
+        },
+        {
+          "id": "octagon",
+          "labelKey": "shape.octagon",
+          "plan": "free",
+          "tags": [
+            "nyolcszog",
+            "octagon"
+          ]
+        },
+        {
+          "id": "dodecagon",
+          "labelKey": "shape.dodecagon",
+          "plan": "pro",
+          "tags": [
+            "tizenketszog"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "shapes_arcs_symbols",
+      "labelKey": "cat.shapes_arcs_symbols",
+      "defaultOpen": false,
+      "items": [
+        {
+          "id": "semicircle",
+          "labelKey": "shape.semicircle",
+          "plan": "free",
+          "tags": [
+            "felkor",
+            "korcikk"
+          ]
+        },
+        {
+          "id": "ring",
+          "labelKey": "shape.ring",
+          "plan": "free",
+          "tags": [
+            "korgyuru",
+            "ring"
+          ]
+        },
+        {
+          "id": "crescent",
+          "labelKey": "shape.crescent",
+          "plan": "pro",
+          "tags": [
+            "felhold",
+            "sarlo"
+          ]
+        },
+        {
+          "id": "star_5",
+          "labelKey": "shape.star_5",
+          "plan": "free",
+          "tags": [
+            "csillag",
+            "star"
+          ]
+        },
+        {
+          "id": "star_multi",
+          "labelKey": "shape.star_multi",
+          "plan": "pro",
+          "tags": [
+            "csillag",
+            "sokagu"
+          ]
+        },
+        {
+          "id": "heart",
+          "labelKey": "shape.heart",
+          "plan": "free",
+          "tags": [
+            "sziv",
+            "heart"
+          ]
+        },
+        {
+          "id": "cross",
+          "labelKey": "shape.cross",
+          "plan": "free",
+          "tags": [
+            "kereszt",
+            "plusz"
+          ]
+        },
+        {
+          "id": "arrow",
+          "labelKey": "shape.arrow",
+          "plan": "pro",
+          "tags": [
+            "nyil",
+            "arrow"
+          ]
+        },
+        {
+          "id": "banner",
+          "labelKey": "shape.banner",
+          "plan": "pro",
+          "tags": [
+            "szalag",
+            "banner"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "shapes_3d",
+      "labelKey": "cat.shapes_3d",
+      "defaultOpen": false,
+      "items": [
+        {
+          "id": "cylinder",
+          "labelKey": "shape.cylinder",
+          "plan": "free",
+          "tags": [
+            "henger",
+            "cylinder"
+          ]
+        },
+        {
+          "id": "cone",
+          "labelKey": "shape.cone",
+          "plan": "pro",
+          "tags": [
+            "kup",
+            "cone"
+          ]
+        },
+        {
+          "id": "sphere",
+          "labelKey": "shape.sphere",
+          "plan": "pro",
+          "tags": [
+            "gomb",
+            "sphere"
+          ]
+        },
+        {
+          "id": "pyramid",
+          "labelKey": "shape.pyramid",
+          "plan": "pro",
+          "tags": [
+            "gula",
+            "piramis",
+            "hasab"
+          ]
+        }
+      ]
+    }
+  ]
+}
