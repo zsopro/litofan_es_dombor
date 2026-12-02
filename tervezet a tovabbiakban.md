@@ -1,6 +1,7 @@
 # Jövőbeli fejlesztési terv és bővítési ütemterv (`future.md`)
 
 Ez a dokumentum a **3D Litofán & Dombor STL Stúdió** hosszú távú bővítési és üzemi ütemtervét rögzíti a **The3DAI** (`the3dai.com` és `the3dai.com/lithophane-generator`) és a **Cookiecad Designer** (`app.cookiecad.com`) funkciókészletének elemzése, valamint a saját domainen futó, fizetős webes szolgáltatás (mobil-első elrendezés, JSON-alapú menü és nyelvválasztás, e-mailes belépés, profil/előfizetés-kezelés, kvótázott előzmények és CMS) követelményei alapján.
+A stílus, kinézet, funkció és végcél a "the3dai.com"-hez hasonló oldal lenne.
 
 ---
 
