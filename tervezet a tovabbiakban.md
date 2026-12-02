@@ -10,7 +10,7 @@ A stílus, kinézet, funkció és végcél a "the3dai.com"-hez hasonló oldal le
 ### 1.1. Mit tud a `the3dai.com` és a `the3dai.com/lithophane-generator`?
 * **Letisztult, gyors kliensoldali litofán munkafolyamat:**
   * Drag & drop képfeltöltés, minőségi előbeállítások (*Draft 0.4 mm / Standard 0.25 mm / Fine 0.15 mm*, akár 800 mintavételi pontig).
-  * Valós idejű **Three.js (WebGL)** 3D előnézet forgatással és nagyítással + külön átvilágított (*Backlit*) előnézet.
+  * Valós idejű **threeViewport.js.js (WebGL)** 3D előnézet forgatással és nagyítással + külön átvilágított (*Backlit*) előnézet.
   * Külön részletezett 3D nyomtatási ajánlások (rétegmagasság, sebesség, tájolás, kitöltés).
 * **A `the3dai.com` bal oldali eszközkészletének (3D Print Generators & Mesh Tools) fő moduljai:**
   * *Kép és szöveg alapú generátorok:* Image to STL, PNG/JPG/SVG to STL, 3D Text Generator, Add Text to STL (domborítás/gravírozás meglévő STL-re), Text Flip Generator (két oldalról két különböző szót mutató 3D felirat), Stamp Generator (pecsétnyomó), QR Code 3D Print (Wi-Fi / URL QR-kód biléta), Braille STL Generator.
