@@ -1,11 +1,8 @@
 /**
  * js/threeViewport.js
- * Kompatibilis Three.js / WebGL előnézeti renderelő.
- * Megpróbálja elkerülni a Three.js saját kontextus-létrehozási buktatóit:
- * először egyszerű, alapértelmezett opciókkal (antialias: false, failIfMajorPerformanceCaveat: false,
- * powerPreference: "default") próbál kontextust nyitni a tényleges cél-canvasen,
- * csak szükség esetén lép tovább más beállításokra, és ha a böngésző tényleg megtagadja
- * a WebGL-t, tiszta 2D magasságtér-előnézetre vált hiba nélkül.
+ * Valódi térfogattal (felső + alsó felület + zárt oldalfalak) rendelkező Three.js renderelő
+ * Dombor és Litofán módhoz, kétoldalas tükrözött domborítással és litofán átvilágítással.
+ * Ha a böngészőben nem hozható létre WebGL kontextus (ANGLE/EGL hiba), kulturált 2D fallbacket ad.
  */
 
 import * as THREE from "three";
@@ -20,9 +17,10 @@ export class ThreeViewport {
     this.renderer = null;
     this.controls = null;
     this.meshGroup = null;
-    this.lastHeightData = null;
+    this.backLight = null;
+    this.lastModelData = null;
     this.lastMaterialPreset = "pla_white";
-    this._rafId = null;
+    this.lastBacklit = true;
 
     this.init();
   }
@@ -30,42 +28,40 @@ export class ThreeViewport {
   init() {
     if (!this.containerEl) return;
     const width = Math.max(1, this.containerEl.clientWidth || 640);
-    const height = Math.max(1, this.containerEl.clientHeight || 400);
+    const height = Math.max(1, this.containerEl.clientHeight || 420);
 
-    const renderer = this.createCompatibleRenderer(width, height);
+    const renderer = this.createRendererSafe(width, height);
     if (!renderer) {
       this.webglAvailable = false;
-      this.renderFallbackView();
-      this.bindFallbackResize();
+      this.renderFallback2D();
       return;
     }
 
     this.webglAvailable = true;
     this.renderer = renderer;
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color(0x11151d);
+    this.scene.background = new THREE.Color(0x101520);
 
     this.camera = new THREE.PerspectiveCamera(42, width / height, 0.1, 2000);
-    this.camera.position.set(0, -145, 115);
+    this.camera.position.set(0, -135, 95);
 
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     this.renderer.setSize(width, height);
     this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.08;
 
     const dom = this.renderer.domElement;
-    dom.style.touchAction = "none";
     dom.style.display = "block";
     dom.style.width = "100%";
     dom.style.height = "100%";
+    dom.style.touchAction = "none";
 
-    dom.addEventListener("webglcontextlost", (event) => {
-      event.preventDefault();
+    dom.addEventListener("webglcontextlost", (e) => {
+      e.preventDefault();
       this.webglAvailable = false;
-      this.renderFallbackView();
-    }, false);
+      this.renderFallback2D();
+    });
 
     this.containerEl.innerHTML = "";
     this.containerEl.appendChild(dom);
@@ -73,169 +69,49 @@ export class ThreeViewport {
     this.controls = new OrbitControls(this.camera, dom);
     this.controls.enableDamping = true;
     this.controls.dampingFactor = 0.08;
-    this.controls.enableZoom = true;
-    this.controls.enableRotate = true;
-    this.controls.enablePan = true;
-    this.controls.zoomSpeed = 1.15;
     this.controls.minDistance = 20;
-    this.controls.maxDistance = 600;
+    this.controls.maxDistance = 550;
 
     this.setupLighting();
     this.meshGroup = new THREE.Group();
     this.scene.add(this.meshGroup);
 
-    if (this.lastHeightData) {
-      this.updateEmbossMesh(this.lastHeightData, this.lastMaterialPreset);
+    if (this.lastModelData) {
+      this.updateSolidMesh(this.lastModelData, this.lastMaterialPreset, this.lastBacklit);
     }
 
-    this.bindTouchPinchFallback();
     this.bindResize();
     this.animate();
   }
 
-  /**
-   * Egyszerű, alapvető WebGL opciókkal indul, amik a legtöbb GPU/ANGLE drivernél
-   * kevésbé akadnak el (kerüli a túl szigorú antialias / shadow / context paramétereket).
-   */
-  createCompatibleRenderer(width, height) {
-    const rendererConfigs = [
-      { antialias: false, failIfMajorPerformanceCaveat: false, powerPreference: "default" },
-      { antialias: false, failIfMajorPerformanceCaveat: false, powerPreference: "low-power" },
-      { antialias: true, failIfMajorPerformanceCaveat: false, powerPreference: "default" }
-    ];
+  createRendererSafe(width, height) {
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = height;
 
-    for (const cfg of rendererConfigs) {
-      const canvas = document.createElement("canvas");
-      canvas.width = width;
-      canvas.height = height;
-      try {
-        const renderer = new THREE.WebGLRenderer({
-          canvas,
-          antialias: cfg.antialias,
-          failIfMajorPerformanceCaveat: cfg.failIfMajorPerformanceCaveat,
-          powerPreference: cfg.powerPreference
-        });
-        if (renderer && renderer.getContext()) {
-          return renderer;
-        }
-      } catch (_) {
-        // Következő konfiguráció kipróbálása
-      }
+    const opts = {
+      antialias: false,
+      failIfMajorPerformanceCaveat: false,
+      powerPreference: "default"
+    };
+
+    try {
+      const gl =
+        canvas.getContext("webgl2", opts) ||
+        canvas.getContext("webgl", opts) ||
+        canvas.getContext("experimental-webgl", opts);
+      if (!gl) return null;
+
+      const renderer = new THREE.WebGLRenderer({
+        canvas,
+        context: gl,
+        antialias: false,
+        powerPreference: "default"
+      });
+      return renderer && renderer.getContext() ? renderer : null;
+    } catch (_) {
+      return null;
     }
-
-    // Kézi kontextus-nyitás (webgl2 -> webgl -> experimental-webgl) minimális opciókkal
-    const manualOpts = [
-      { failIfMajorPerformanceCaveat: false, antialias: false },
-      { failIfMajorPerformanceCaveat: false }
-    ];
-    const apiNames = ["webgl2", "webgl", "experimental-webgl"];
-
-    for (const opts of manualOpts) {
-      const canvas = document.createElement("canvas");
-      canvas.width = width;
-      canvas.height = height;
-      for (const api of apiNames) {
-        try {
-          const gl = canvas.getContext(api, opts);
-          if (!gl) continue;
-          const renderer = new THREE.WebGLRenderer({
-            canvas,
-            context: gl,
-            antialias: Boolean(opts.antialias)
-          });
-          if (renderer && renderer.getContext()) {
-            return renderer;
-          }
-        } catch (_) {
-          // Következő próbálkozás
-        }
-      }
-    }
-
-    return null;
-  }
-
-  renderFallbackView() {
-    this.containerEl.innerHTML = `
-      <div style="
-        width:100%;height:100%;display:flex;flex-direction:column;align-items:center;
-        justify-content:center;padding:16px;text-align:center;gap:10px;
-        background:radial-gradient(circle at center,#182030 0%,#0f131b 100%);color:#e2e8f0;
-      ">
-        <div style="font-size:0.95rem;font-weight:600;color:#93c5fd;">
-          3D WebGL előnézet ezen a böngészőn nem indítható el
-        </div>
-        <div style="font-size:0.8rem;max-width:520px;line-height:1.45;color:#9aa6bc;">
-          A böngésző grafikus rétege (ANGLE / EGL / GPU driver) nem tudott WebGL kontextust nyitni.
-          A beállítások, az alakzatok és az <strong>STL letöltés</strong> továbbra is működik.
-        </div>
-        <canvas id="fallbackReliefCanvas" width="320" height="210" style="
-          border:1px solid #283246;border-radius:10px;background:#11151d;max-width:100%;
-        "></canvas>
-        <button type="button" id="retryWebglBtn" style="
-          padding:6px 12px;border-radius:7px;border:1px solid #3b82f6;
-          background:rgba(59,130,246,0.2);color:#dbeafe;font-size:0.78rem;cursor:pointer;
-        ">WebGL újrapróbálása</button>
-      </div>
-    `;
-
-    this.containerEl.querySelector("#retryWebglBtn")?.addEventListener("click", () => {
-      this.init();
-    });
-
-    this.drawFallback2DPreview();
-  }
-
-  drawFallback2DPreview() {
-    const canvas = this.containerEl?.querySelector("#fallbackReliefCanvas");
-    if (!canvas) return;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return;
-
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-
-    if (!this.lastHeightData) {
-      ctx.fillStyle = "#9aa6bc";
-      ctx.font = "12px system-ui, sans-serif";
-      ctx.textAlign = "center";
-      ctx.fillText("Magasságtér előnézet betöltése...", canvas.width / 2, canvas.height / 2);
-      return;
-    }
-
-    const { cols, rows, grid, mask } = this.lastHeightData;
-    if (!cols || !rows || !grid) return;
-
-    let minV = Infinity, maxV = -Infinity;
-    for (let i = 0; i < grid.length; i++) {
-      if (mask && !mask[i]) continue;
-      if (grid[i] < minV) minV = grid[i];
-      if (grid[i] > maxV) maxV = grid[i];
-    }
-    const span = Math.max(0.001, maxV - minV);
-
-    const img = ctx.createImageData(canvas.width, canvas.height);
-    for (let py = 0; py < canvas.height; py++) {
-      const r = Math.min(rows - 1, Math.floor((py / canvas.height) * rows));
-      for (let px = 0; px < canvas.width; px++) {
-        const c = Math.min(cols - 1, Math.floor((px / canvas.width) * cols));
-        const idx = (rows - 1 - r) * cols + c;
-        const pIdx = (py * canvas.width + px) * 4;
-        if (mask && !mask[idx]) {
-          img.data[pIdx] = 17;
-          img.data[pIdx + 1] = 21;
-          img.data[pIdx + 2] = 29;
-          img.data[pIdx + 3] = 255;
-        } else {
-          const norm = Math.max(0, Math.min(1, (grid[idx] - minV) / span));
-          const shade = Math.round(55 + norm * 185);
-          img.data[pIdx] = shade;
-          img.data[pIdx + 1] = Math.min(255, shade + 10);
-          img.data[pIdx + 2] = Math.min(255, shade + 24);
-          img.data[pIdx + 3] = 255;
-        }
-      }
-    }
-    ctx.putImageData(img, 0, 0);
   }
 
   setupLighting() {
@@ -243,64 +119,35 @@ export class ThreeViewport {
     this.scene.add(ambient);
 
     const keyLight = new THREE.DirectionalLight(0xffffff, 1.55);
-    keyLight.position.set(95, -110, 160);
+    keyLight.position.set(85, -105, 145);
     keyLight.castShadow = true;
-    keyLight.shadow.mapSize.set(2048, 2048);
     this.scene.add(keyLight);
 
-    const rimLight = new THREE.DirectionalLight(0x8ab4f8, 0.75);
-    rimLight.position.set(-110, 90, 95);
+    const rimLight = new THREE.DirectionalLight(0x93c5fd, 0.85);
+    rimLight.position.set(-95, 95, -90);
     this.scene.add(rimLight);
 
-    const gridHelper = new THREE.GridHelper(220, 22, 0x2c3648, 0x1c2330);
-    gridHelper.rotation.x = Math.PI / 2;
-    this.scene.add(gridHelper);
+    // Háttérvilágítás fényforrás litofánhoz
+    this.backLight = new THREE.PointLight(0xfff4d6, 1.8, 260);
+    this.backLight.position.set(0, 0, -45);
+    this.scene.add(this.backLight);
+
+    const grid = new THREE.GridHelper(180, 18, 0x2c3648, 0x1a2230);
+    grid.rotation.x = Math.PI / 2;
+    this.scene.add(grid);
   }
 
-  bindTouchPinchFallback() {
-    if (!this.renderer?.domElement) return;
-    let initialPinchDist = null;
-    const dom = this.renderer.domElement;
-
-    dom.addEventListener("touchstart", (e) => {
-      if (e.touches.length === 2) {
-        const dx = e.touches[0].clientX - e.touches[1].clientX;
-        const dy = e.touches[0].clientY - e.touches[1].clientY;
-        initialPinchDist = Math.hypot(dx, dy);
-      }
-    }, { passive: true });
-
-    dom.addEventListener("touchmove", (e) => {
-      if (e.touches.length === 2 && initialPinchDist) {
-        const dx = e.touches[0].clientX - e.touches[1].clientX;
-        const dy = e.touches[0].clientY - e.touches[1].clientY;
-        const dist = Math.hypot(dx, dy);
-        if (dist > 0) {
-          const scale = initialPinchDist / dist;
-          const offset = this.camera.position.clone().sub(this.controls.target);
-          const nextLen = Math.max(
-            this.controls.minDistance,
-            Math.min(this.controls.maxDistance, offset.length() * scale)
-          );
-          offset.setLength(nextLen);
-          this.camera.position.copy(this.controls.target).add(offset);
-          this.controls.update();
-          initialPinchDist = dist;
-        }
-      }
-    }, { passive: true });
-
-    dom.addEventListener("touchend", () => {
-      initialPinchDist = null;
-    }, { passive: true });
-  }
-
-  updateEmbossMesh(heightDataObj, materialPreset = "pla_white") {
-    this.lastHeightData = heightDataObj;
+  /**
+   * Valódi 3D szilárdtestet épít (felső felület + alsó felület + külső és belső peremfalak),
+   * hogy jól látszódjon az anyagvastagság, a kétoldalas domborulat és a litofán vastagság.
+   */
+  updateSolidMesh(modelData, materialPreset = "pla_white", backlit = true) {
+    this.lastModelData = modelData;
     this.lastMaterialPreset = materialPreset;
+    this.lastBacklit = backlit;
 
     if (!this.webglAvailable || !this.scene || !this.meshGroup) {
-      this.drawFallback2DPreview();
+      this.renderFallback2D();
       return;
     }
 
@@ -311,7 +158,11 @@ export class ThreeViewport {
       this.meshGroup.remove(child);
     }
 
-    const { cols, rows, grid, mask, widthMm, heightMm } = heightDataObj;
+    if (this.backLight) {
+      this.backLight.intensity = (modelData.mode === "lithophane" && backlit) ? 3.2 : 0.6;
+    }
+
+    const { cols, rows, widthMm, heightMm, mask, frontZ, backZ } = modelData;
     const stepX = widthMm / Math.max(1, cols - 1);
     const stepY = heightMm / Math.max(1, rows - 1);
     const halfW = widthMm / 2;
@@ -319,21 +170,27 @@ export class ThreeViewport {
 
     const positions = [];
     const indices = [];
-    const vertexMap = new Int32Array(cols * rows).fill(-1);
+
+    const topMap = new Int32Array(cols * rows).fill(-1);
+    const botMap = new Int32Array(cols * rows).fill(-1);
 
     for (let r = 0; r < rows; r++) {
       for (let c = 0; c < cols; c++) {
         const idx = r * cols + c;
         if (!mask[idx]) continue;
+
         const x = -halfW + c * stepX;
         const y = -halfH + r * stepY;
-        const zTop = grid[idx];
 
-        const topVertIndex = positions.length / 3;
-        positions.push(x, y, zTop);
-        vertexMap[idx] = topVertIndex;
+        topMap[idx] = positions.length / 3;
+        positions.push(x, y, frontZ[idx]);
+
+        botMap[idx] = positions.length / 3;
+        positions.push(x, y, backZ[idx]);
       }
     }
+
+    const isIn = (r, c) => r >= 0 && r < rows && c >= 0 && c < cols && mask[r * cols + c] === 1;
 
     for (let r = 0; r < rows - 1; r++) {
       for (let c = 0; c < cols - 1; c++) {
@@ -342,13 +199,28 @@ export class ThreeViewport {
         const i01 = (r + 1) * cols + c;
         const i11 = (r + 1) * cols + (c + 1);
 
-        const v00 = vertexMap[i00];
-        const v10 = vertexMap[i10];
-        const v01 = vertexMap[i01];
-        const v11 = vertexMap[i11];
+        if (!mask[i00] || !mask[i10] || !mask[i01] || !mask[i11]) continue;
 
-        if (v00 !== -1 && v10 !== -1 && v01 !== -1 && v11 !== -1) {
-          indices.push(v00, v10, v11, v00, v11, v01);
+        // Felső (+Z) felület
+        const t00 = topMap[i00], t10 = topMap[i10], t01 = topMap[i01], t11 = topMap[i11];
+        indices.push(t00, t10, t11, t00, t11, t01);
+
+        // Alsó (-Z) felület (fordított tekercseléssel, hogy kifelé nézzen)
+        const b00 = botMap[i00], b10 = botMap[i10], b01 = botMap[i01], b11 = botMap[i11];
+        indices.push(b00, b11, b10, b00, b01, b11);
+
+        // Szélfalak a maszk határán (valódi anyagvastagság oldalfalai)
+        if (!isIn(r - 1, c) || !isIn(r - 1, c + 1)) {
+          indices.push(b00, b10, t10, b00, t10, t00);
+        }
+        if (!isIn(r + 2, c) || !isIn(r + 2, c + 1)) {
+          indices.push(b11, b01, t01, b11, t01, t11);
+        }
+        if (!isIn(r, c - 1) || !isIn(r + 1, c - 1)) {
+          indices.push(b01, b00, t00, b01, t00, t01);
+        }
+        if (!isIn(r, c + 2) || !isIn(r + 1, c + 2)) {
+          indices.push(b10, b11, t11, b10, t11, t10);
         }
       }
     }
@@ -358,25 +230,70 @@ export class ThreeViewport {
     geometry.setIndex(indices);
     geometry.computeVertexNormals();
 
-    const material = this.createMaterial(materialPreset);
+    const material = this.createMaterial(modelData.mode, materialPreset, backlit);
     const mesh = new THREE.Mesh(geometry, material);
     mesh.castShadow = true;
     mesh.receiveShadow = true;
     this.meshGroup.add(mesh);
   }
 
-  createMaterial(preset) {
+  createMaterial(mode, preset, backlit) {
+    if (mode === "lithophane") {
+      return new THREE.MeshStandardMaterial({
+        color: 0xf8fafc,
+        roughness: 0.35,
+        metalness: 0.02,
+        emissive: backlit ? new THREE.Color(0xfff1cc) : new THREE.Color(0x000000),
+        emissiveIntensity: backlit ? 0.32 : 0.0
+      });
+    }
+
     switch (preset) {
-      case "silk_gold":
-        return new THREE.MeshStandardMaterial({ color: 0xe5b84b, roughness: 0.28, metalness: 0.45 });
-      case "matte_stone":
-        return new THREE.MeshStandardMaterial({ color: 0xc8ccd4, roughness: 0.85, metalness: 0.05 });
-      case "resin_slate":
-        return new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.35, metalness: 0.2 });
+      case "silk_white":
+        return new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.24, metalness: 0.25 });
+      case "gold":
+        return new THREE.MeshStandardMaterial({ color: 0xeab308, roughness: 0.28, metalness: 0.55 });
+      case "marble":
+        return new THREE.MeshStandardMaterial({ color: 0xdbe2ec, roughness: 0.72, metalness: 0.05 });
+      case "bronze":
+        return new THREE.MeshStandardMaterial({ color: 0xb45309, roughness: 0.32, metalness: 0.5 });
       case "pla_white":
       default:
-        return new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.45, metalness: 0.08 });
+        return new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.45, metalness: 0.08 });
     }
+  }
+
+  renderFallback2D() {
+    this.containerEl.innerHTML = `
+      <div style="width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:14px;text-align:center;color:#cbd5e1;">
+        <div style="font-size:0.9rem;font-weight:600;color:#93c5fd;">WebGL nem érhető el ezen a böngészőn (2D vastagságtér előnézet)</div>
+        <canvas id="fallbackThicknessCanvas" width="300" height="200" style="border:1px solid #283246;border-radius:8px;max-width:100%;"></canvas>
+      </div>
+    `;
+    const canvas = this.containerEl.querySelector("#fallbackThicknessCanvas");
+    if (!canvas || !this.lastModelData) return;
+    const ctx = canvas.getContext("2d");
+    const { cols, rows, mask, thicknessGrid } = this.lastModelData;
+    let maxT = 0.01;
+    for (let i = 0; i < thicknessGrid.length; i++) {
+      if (mask[i] && thicknessGrid[i] > maxT) maxT = thicknessGrid[i];
+    }
+    const img = ctx.createImageData(canvas.width, canvas.height);
+    for (let py = 0; py < canvas.height; py++) {
+      const r = Math.min(rows - 1, Math.floor((py / canvas.height) * rows));
+      for (let px = 0; px < canvas.width; px++) {
+        const c = Math.min(cols - 1, Math.floor((px / canvas.width) * cols));
+        const idx = (rows - 1 - r) * cols + c;
+        const p = (py * canvas.width + px) * 4;
+        if (!mask[idx]) {
+          img.data[p] = 16; img.data[p + 1] = 21; img.data[p + 2] = 32; img.data[p + 3] = 255;
+        } else {
+          const v = Math.round(60 + (thicknessGrid[idx] / maxT) * 180);
+          img.data[p] = v; img.data[p + 1] = v; img.data[p + 2] = Math.min(255, v + 18); img.data[p + 3] = 255;
+        }
+      }
+    }
+    ctx.putImageData(img, 0, 0);
   }
 
   bindResize() {
@@ -390,17 +307,9 @@ export class ThreeViewport {
     });
   }
 
-  bindFallbackResize() {
-    window.addEventListener("resize", () => {
-      if (!this.webglAvailable) {
-        this.drawFallback2DPreview();
-      }
-    });
-  }
-
   animate() {
     if (!this.webglAvailable || !this.renderer || !this.scene || !this.camera) return;
-    this._rafId = requestAnimationFrame(() => this.animate());
+    requestAnimationFrame(() => this.animate());
     this.controls?.update();
     this.renderer.render(this.scene, this.camera);
   }
