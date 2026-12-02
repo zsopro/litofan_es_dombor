@@ -46,7 +46,7 @@ Mappa- és függvénykiosztás
 
         renderLitPreviews.js — renderLitPreviews (litofán előnézeti vásznak és 3D minta frissítése)
 
-    Érme / Medál dombormű (js/coin-relief/)
+    Dombor minta (js/coin-relief/)
 
         buildCoinReliefGrid.js — buildCoinReliefGrid (gradiens-kiegyenlített és szegélygyűrűs dombormű rács)
 
