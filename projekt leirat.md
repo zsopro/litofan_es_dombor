@@ -1,12 +1,12 @@
 # 3D Litofán & Dombor STL Stúdió — Projekt leírás (`projekt.md`)
 
 ## 1. A projekt célja és áttekintése
-A **3D Litofán & Dombor STL Stúdió** egy teljes egészében böngészőben (kliensoldalon, külső szerverfeltöltés nélkül) futó 3D-nyomtatási előkészítő és STL-generáló alkalmazás. Célja, hogy tetszőleges 2D képből (JPG, PNG, WEBP) nagy pontosságú, azonnal szeletelhető (vízhatlan / manifold) bináris `.stl` modelleket állítson elő két fő munkamódban:
+A **3D Litofán & Dombor STL Stúdió** egy teljes egészében böngészőbe futó 3D-nyomtatási előkészítő és STL-generáló alkalmazás. Célja, hogy tetszőleges 2D képből (JPG, PNG, WEBP, stb) nagy pontosságú, azonnal szeletelhető (vízhatlan / manifold) bináris `.stl` modelleket állítson elő, egyenlőrekét fő munkamódban (később a "https://the3dai.com/" oldal mintájára, sok-sok már képessége is lesz:
 
 1. **Litofán:** Átvilágítós, változó falvastagságú 3D dombormű panelek (síklapos vagy hengeresen ívelt kivitelben, választható külső körvonallal és pontos alakzatkövető kerettel).
-2. **Dombor:** Kétoldalas (vagy egyoldalas) domborműves érmék, medálok, plakettek és alakzatra vágott dombormintás `.stl` testek, amelyben a **Litofán minden alakzat-, pozicionálási, optikai, felbontási és keretbeállítása** ugyanúgy elérhető és működik.
+2. **Dombor:** Kétoldalas (vagy egyoldalas, választható beállítás) domborműves, választható alakzatú, medálok, plakettek és alakzatra vágott dombormintás `.stl` testek, amelyben a **Litofán minden alakzat-, pozicionálási, optikai, felbontási és keretbeállítása** ugyanúgy elérhető és működik.
 
-A projekt moduláris, ES modul (`import`/`export`) felépítésű, minden függvény saját `.js` fájlban helyezkedik el (lásd: `fajlok.md`) a célzott, gyors karbantarthatóság és bővíthetőség érdekében.
+A projekt moduláris, ES modul (`import`/`export`) felépítésű, minden függvény saját `.js` fájlban helyezkedik el (lásd: `fajlterkep.md`) a célzott, gyors karbantarthatóság és bővíthetőség érdekében.
 
 ---
 
@@ -15,8 +15,8 @@ A projekt moduláris, ES modul (`import`/`export`) felépítésű, minden függv
 ### 2.1. Fejléc és kétoldalas módváltó (Group Page)
 * **Bal felső cím:** *3D Litofán & Dombor STL Stúdió* + rövid leírás.
 * **Műveleti oldalváltó (2 Group Page menüpont):**
-  1. **`Litofán`** — Átvilágítós litofán tervezése és STL exportja.
-  2. **`Dombor`** — Dombormintás érme, medál és alakzatra szabott 3D dombormű tervezése és STL exportja.
+  1. **`Litofán`** — Átvilágítós litofán tervezése és STL exportja több alakzatban (catalog.json mappában található.)
+  2. **`Dombor`** — Dombormintás érme, medál és egyéb alakzatra szabott 3D dombormű tervezése és STL exportja (catalog.json mappában található.)
 * **Állapotjelző jelvény (`meshStats`):** Az aktuális rácsfelbontást és a becsült háromszögszámot mutatja.
 * **Képbetöltés (`dropzone`):**
   * Üres állapotban nem jelenít meg hamis fájlnév-szöveget (*„Nincs fájl kiválasztva”*).
@@ -25,10 +25,10 @@ A projekt moduláris, ES modul (`import`/`export`) felépítésű, minden függv
 
 ### 2.2. Élő előnézeti vásznak
 * **2D előnézetek:**
-  * *Litofán módban:* Szimulált átvilágítási háttérfénykép + feldolgozott vastagságtérkép (valamint színes módban színminta-paletta vagy tükrözött színes hátoldali nyomat).
-  * *Dombor módban:* Gradiens-kiegyenlített dombormű térkép (`height_norm`) + alakzatra/maszkra illesztett előnézeti kép.
-* **Interaktív 3D előnézeti ablak (WebGL / Three.js alapú továbbfejlesztett renderelő):**
-  * Sima, élsimított (Phong/PBR) árnyékolás valódi csúcsnormálokkal és állítható irányított fényforrással, hogy a 3D modell felülete és élei ne legyenek pixelesek.
+  * *Litofán módban:* Importált kép és annak módosításai két külön imageboxban, plusz Szimulált átvilágítási háttérfénykép + feldolgozott vastagságtérkép (valamint színes módban színminta-paletta vagy tükrözött színes hátoldali nyomat).
+  * *Dombor módban:* Importált kép és annak módosításai két külön imageboxban, plusz Gradiens-kiegyenlített dombormű térkép (`height_norm`) + alakzatra/maszkra illesztett előnézeti kép.
+* **Interaktív 3D előnézeti ablak (WebGL / threeViewport.js alapú továbbfejlesztett renderelő):**
+  * Sima, élsimított (Phong/PBR) árnyékolás valódi csúcsnormálokkal és állítható irányított fényforrással, hogy a 3D modell felülete és élei ne legyenek a lehető legszebb és legpontosabb a 3d nyomtatás utáni, kész formához képest.
   * **Asztali vezérlés:** Bal egérgomb húzásával 360°-os forgatás, görgővel zoomolás.
   * **Érintőképernyős / telefonos vezérlés (kötelező javítás):**
     * Egyujjas húzás (`touchmove` / `pointermove`): 3D modell forgatása.
@@ -38,7 +38,7 @@ A projekt moduláris, ES modul (`import`/`export`) felépítésű, minden függv
 
 ## 3. Egységesített funkciókészlet: Litofán és Dombor mód
 
-A **Dombor** mód megkapja a **Litofán** összes méret-, pozicionálási, képfeldolgozási, alakzat- és keretbeállítását, kiegészítve a dombormű-specifikus paraméterekkel:
+A **Dombor** mód megkapja a **Litofán** összes méret-, pozicionálási, képfeldolgozási, alakzat- és keretbeállítását, többféle színben(sejemfehér, fehér, arany, márvány, stb), kiegészítve a dombormű-specifikus paraméterekkel:
 
 ### 3.1. Méretek, vastagság és dombormű-mélység
 * **Szélesség (mm) és Magasság (mm)** + **Képarány megtartása** jelölőnégyzet.
