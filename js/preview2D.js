@@ -77,8 +77,10 @@ export class Preview2DPanel {
         this.emptyEl.style.display = "block";
       }
     }
-    applyTranslationsToDOM(box);\n    this.render();\n  }
+    applyTranslationsToDOM(box);
+    this.render();
   }
+  
 
   updateSettings(next) {
     this.settings = { ...this.settings, ...next };
