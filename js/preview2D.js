@@ -55,8 +55,10 @@ export class Preview2DPanel {
     this.imgEl = box.querySelector("#restoredOriginalImg");
     this.emptyEl = box.querySelector("#restoredOriginalEmpty");
     this.maskCanvas = box.querySelector("#restoredMaskCanvas");
-    applyTranslationsToDOM(box);\n    this.render();\n  }
+    applyTranslationsToDOM(box);
+    this.render();
   }
+  
 
   setSourceImage(imgEl, isUserUploaded = true) {
     this.sourceImg = imgEl;
