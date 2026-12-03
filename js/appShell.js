@@ -378,8 +378,10 @@ class StudioAppShell {
     const extraCard = document.createElement("div");
     extraCard.className = "control-group";
     extraCard.innerHTML = `
-      <h4>Képillesztés, élsimítás és STL</h4>
+      <h4>Képillesztés, eltolás, élsimítás és STL</h4>
       ${this.renderPairedParam({ idBase: "zoomPct", label: "Nagyítás", unit: "%", min: 50, max: 300, step: 5, value: this.state.zoomPct })}
+      ${this.renderPairedParam({ idBase: "offsetX", label: "Kép eltolás X tengelyen", unit: "%", min: -100, max: 100, step: 1, value: this.state.offsetXPct })}
+      ${this.renderPairedParam({ idBase: "offsetY", label: "Kép eltolás Y tengelyen", unit: "%", min: -100, max: 100, step: 1, value: this.state.offsetYPct })}
       ${this.renderPairedParam({ idBase: "smoothPct", label: "Szél- és felületsimítás", unit: "%", min: 0, max: 100, step: 5, value: Math.round(this.state.edgeSmoothStrength * 100) })}
       <label class="checkbox-row">
         <input id="ctrlFlipH" type="checkbox" ${this.state.flipHorizontal ? "checked" : ""} />
@@ -408,15 +410,38 @@ class StudioAppShell {
     this.bindPaired({ idBase: "widthMm", min: 20, max: 240, decimals: 0, onValue: (v) => { this.state.widthMm = v; } });
     this.bindPaired({ idBase: "heightMm", min: 20, max: 240, decimals: 0, onValue: (v) => { this.state.heightMm = v; } });
     this.bindPaired({
-      idBase: "innerMarginPx",
-      min: 0,
-      max: 80,
+      idBase: "zoomPct",
+      min: 50,
+      max: 300,
       decimals: 0,
       onValue: (v) => {
-        this.state.innerMarginPx = v;
-        this.preview2D.updateSettings({ innerMarginPx: v });
+        this.state.zoomPct = v;
+        this.preview2D.updateSettings({ zoomPct: v });
       }
     });
+    this.bindPaired({
+      idBase: "offsetX",
+      min: -100,
+      max: 100,
+      decimals: 0,
+      onValue: (v) => {
+        this.state.offsetXPct = v;
+        this.preview2D.updateSettings({ offsetXPct: v });
+      }
+    });
+
+    this.bindPaired({
+      idBase: "offsetY",
+      min: -100,
+      max: 100,
+      decimals: 0,
+      onValue: (v) => {
+        this.state.offsetYPct = v;
+        this.preview2D.updateSettings({ offsetYPct: v });
+      }
+    });
+
+    
 
     document.getElementById("ctrlFrameEnabled")?.addEventListener("change", (e) => {
       this.state.frameEnabled = Boolean(e.target.checked);
