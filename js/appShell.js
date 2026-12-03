@@ -1,7 +1,8 @@
 /**
  * js/appShell.js
- * Összeköti a catalog.json menüt, a Dombor és Litofán módokat, a 2D előnézeteket,
- * a valódi anyagvastagságú 3D renderelőt és a bináris STL exportot az index.html és layout.css alapján.
+ * Összeköti a catalog.json menüt, a Dombor és Litofán módokat, a külső/belső átmérőjű 3D keretet,
+ * a pontos számbeviteli mezőket (csúszkával szinkronizálva), a 2D előnézeteket, a 3D renderelőt
+ * és a bináris STL exportot.
  */
 
 import { ThreeViewport } from "./threeViewport.js";
@@ -68,12 +69,16 @@ class StudioAppShell {
       gamma: 1.0,
       edgeSmoothStrength: 0.45,
       resolution: 140,
+      // 3D keret paraméterek (külső és belső átmérő mm-ben)
+      frameEnabled: true,
+      frameOuterDiameterMm: 86,
+      frameInnerDiameterMm: 76,
       // Dombor paraméterek: alapértelmezetten SÖTÉT kiemelkedő + KÉTOLDALAS tükrözve
       baseThicknessMm: 1.8,
       reliefDepthMm: 2.2,
       twoSided: true,
       mirrorBack: true,
-      invertRelief: false, // false = sötét emelkedik ki
+      invertRelief: false,
       materialPreset: "pla_white",
       // Litofán paraméterek
       minThicknessMm: 0.8,
@@ -171,7 +176,7 @@ class StudioAppShell {
       if (body) {
         body.innerHTML = `
           <p><strong>Aktív mód:</strong> ${this.state.mode === "lithophane" ? "Litofán" : "Dombor (kétoldalas, tükrözött)"}</p>
-          <p><strong>Dombor irány:</strong> ${this.state.invertRelief ? "Világos kiemelkedő" : "Sötét kiemelkedő (alapértelmezett)"}</p>
+          <p><strong>Keret:</strong> ${this.state.frameEnabled ? `Külső ${this.state.frameOuterDiameterMm} mm / Belső ${this.state.frameInnerDiameterMm} mm` : "Kikapcsolva"}</p>
           <p><strong>Alakzat:</strong> ${SHAPE_LABELS_HU[this.state.shapeId] || this.state.shapeId}</p>
         `;
       }
@@ -267,6 +272,25 @@ class StudioAppShell {
     }
   }
 
+  /**
+   * Csúszka + pontos számbeviteli mező (input[type="number"]) páros HTML generálása.
+   */
+  renderPairedParam({ idBase, label, unit = "", min, max, step = 1, value, decimals = 0 }) {
+    const formatted = decimals > 0 ? Number(value).toFixed(decimals) : String(Math.round(Number(value)));
+    return `
+      <div class="param-field">
+        <div class="param-header-row">
+          <span>${label}</span>
+          <span><strong id="lbl_${idBase}">${formatted}</strong>${unit ? ` ${unit}` : ""}</span>
+        </div>
+        <div class="param-controls-row">
+          <input id="rng_${idBase}" type="range" min="${min}" max="${max}" step="${step}" value="${value}" />
+          <input id="num_${idBase}" class="param-num-input" type="number" min="${min}" max="${max}" step="${step}" value="${formatted}" aria-label="${label}" />
+        </div>
+      </div>
+    `;
+  }
+
   renderInspector() {
     const container = document.getElementById("modePanelContainer");
     if (!container) return;
@@ -284,25 +308,28 @@ class StudioAppShell {
     modeCard.className = "control-group";
     modeCard.innerHTML = `
       <h4>Mód és méretek</h4>
-      <label>
+      <label class="param-field">
         <span>Munkamód</span>
         <select id="ctrlModeSelect">
           <option value="emboss" ${this.state.mode === "emboss" ? "selected" : ""}>Dombor (medál / érme)</option>
           <option value="lithophane" ${this.state.mode === "lithophane" ? "selected" : ""}>Litofán (átvilágítós)</option>
         </select>
       </label>
-      <label>
-        <span>Szélesség: <strong id="valWidthMm">${this.state.widthMm}</strong> mm</span>
-        <input id="ctrlWidthMm" type="range" min="30" max="180" step="1" value="${this.state.widthMm}" />
+      ${this.renderPairedParam({ idBase: "widthMm", label: "Szélesség", unit: "mm", min: 20, max: 240, step: 1, value: this.state.widthMm })}
+      ${this.renderPairedParam({ idBase: "heightMm", label: "Magasság", unit: "mm", min: 20, max: 240, step: 1, value: this.state.heightMm })}
+      ${this.renderPairedParam({ idBase: "innerMarginPx", label: "Belső margó", unit: "px", min: 0, max: 80, step: 1, value: this.state.innerMarginPx })}
+    `;
+
+    const frameCard = document.createElement("div");
+    frameCard.className = "control-group";
+    frameCard.innerHTML = `
+      <h4>3D Keret (külső és belső átmérő)</h4>
+      <label class="checkbox-row">
+        <input id="ctrlFrameEnabled" type="checkbox" ${this.state.frameEnabled ? "checked" : ""} />
+        <span>Keret generálása az alakzat köré</span>
       </label>
-      <label>
-        <span>Magasság: <strong id="valHeightMm">${this.state.heightMm}</strong> mm</span>
-        <input id="ctrlHeightMm" type="range" min="30" max="180" step="1" value="${this.state.heightMm}" />
-      </label>
-      <label>
-        <span>Belső margó: <strong id="valMarginPx">${this.state.innerMarginPx}</strong> px</span>
-        <input id="ctrlMarginPx" type="range" min="0" max="50" step="1" value="${this.state.innerMarginPx}" />
-      </label>
+      ${this.renderPairedParam({ idBase: "frameOuterDia", label: "Külső átmérő", unit: "mm", min: 15, max: 260, step: 0.5, value: this.state.frameOuterDiameterMm, decimals: 1 })}
+      ${this.renderPairedParam({ idBase: "frameInnerDia", label: "Belső átmérő", unit: "mm", min: 10, max: 250, step: 0.5, value: this.state.frameInnerDiameterMm, decimals: 1 })}
     `;
 
     const specificCard = document.createElement("div");
@@ -311,14 +338,8 @@ class StudioAppShell {
     if (this.state.mode === "lithophane") {
       specificCard.innerHTML = `
         <h4>Litofán falvastagság</h4>
-        <label>
-          <span>Legvékonyabb (világos): <strong id="valMinThick">${this.state.minThicknessMm.toFixed(1)}</strong> mm</span>
-          <input id="ctrlMinThick" type="range" min="0.4" max="2.0" step="0.1" value="${this.state.minThicknessMm}" />
-        </label>
-        <label>
-          <span>Legvastagabb (sötét): <strong id="valMaxThick">${this.state.maxThicknessMm.toFixed(1)}</strong> mm</span>
-          <input id="ctrlMaxThick" type="range" min="1.5" max="5.0" step="0.1" value="${this.state.maxThicknessMm}" />
-        </label>
+        ${this.renderPairedParam({ idBase: "minThick", label: "Legvékonyabb (világos)", unit: "mm", min: 0.4, max: 2.5, step: 0.1, value: this.state.minThicknessMm, decimals: 1 })}
+        ${this.renderPairedParam({ idBase: "maxThick", label: "Legvastagabb (sötét)", unit: "mm", min: 1.2, max: 6.0, step: 0.1, value: this.state.maxThicknessMm, decimals: 1 })}
         <label class="checkbox-row">
           <input id="ctrlBacklit" type="checkbox" ${this.state.backlit ? "checked" : ""} />
           <span>Háttérvilágítás szimuláció</span>
@@ -327,14 +348,8 @@ class StudioAppShell {
     } else {
       specificCard.innerHTML = `
         <h4>Dombor vastagság és kétoldalas minta</h4>
-        <label>
-          <span>Alaplap vastagság: <strong id="valBaseThick">${this.state.baseThicknessMm.toFixed(1)}</strong> mm</span>
-          <input id="ctrlBaseThick" type="range" min="0.8" max="6.0" step="0.1" value="${this.state.baseThicknessMm}" />
-        </label>
-        <label>
-          <span>Dombormű kiemelkedés: <strong id="valReliefDepth">${this.state.reliefDepthMm.toFixed(1)}</strong> mm</span>
-          <input id="ctrlReliefDepth" type="range" min="0.4" max="5.0" step="0.1" value="${this.state.reliefDepthMm}" />
-        </label>
+        ${this.renderPairedParam({ idBase: "baseThick", label: "Alaplap vastagság", unit: "mm", min: 0.6, max: 8.0, step: 0.1, value: this.state.baseThicknessMm, decimals: 1 })}
+        ${this.renderPairedParam({ idBase: "reliefDepth", label: "Dombormű kiemelkedés", unit: "mm", min: 0.2, max: 6.0, step: 0.1, value: this.state.reliefDepthMm, decimals: 1 })}
         <label class="checkbox-row">
           <input id="ctrlTwoSided" type="checkbox" ${this.state.twoSided ? "checked" : ""} />
           <span>Kétoldalas domborítás (mindkét oldal)</span>
@@ -347,7 +362,7 @@ class StudioAppShell {
           <input id="ctrlInvertRelief" type="checkbox" ${this.state.invertRelief ? "checked" : ""} />
           <span>Világos részek emelkedjenek (alap: sötét kiemelkedő)</span>
         </label>
-        <label>
+        <label class="param-field">
           <span>Anyag / szín</span>
           <select id="ctrlMaterial">
             <option value="pla_white" ${this.state.materialPreset === "pla_white" ? "selected" : ""}>PLA Fehér</option>
@@ -364,14 +379,8 @@ class StudioAppShell {
     extraCard.className = "control-group";
     extraCard.innerHTML = `
       <h4>Képillesztés, élsimítás és STL</h4>
-      <label>
-        <span>Nagyítás: <strong id="valZoomPct">${this.state.zoomPct}</strong>%</span>
-        <input id="ctrlZoomPct" type="range" min="70" max="220" step="5" value="${this.state.zoomPct}" />
-      </label>
-      <label>
-        <span>Szél- és felületsimítás: <strong id="valSmooth">${Math.round(this.state.edgeSmoothStrength * 100)}</strong>%</span>
-        <input id="ctrlSmooth" type="range" min="0" max="1" step="0.05" value="${this.state.edgeSmoothStrength}" />
-      </label>
+      ${this.renderPairedParam({ idBase: "zoomPct", label: "Nagyítás", unit: "%", min: 50, max: 300, step: 5, value: this.state.zoomPct })}
+      ${this.renderPairedParam({ idBase: "smoothPct", label: "Szél- és felületsimítás", unit: "%", min: 0, max: 100, step: 5, value: Math.round(this.state.edgeSmoothStrength * 100) })}
       <label class="checkbox-row">
         <input id="ctrlFlipH" type="checkbox" ${this.state.flipHorizontal ? "checked" : ""} />
         <span>Vízszintes tükrözés</span>
@@ -380,6 +389,7 @@ class StudioAppShell {
     `;
 
     container.appendChild(modeCard);
+    container.appendChild(frameCard);
     container.appendChild(specificCard);
     container.appendChild(extraCard);
 
@@ -395,15 +405,64 @@ class StudioAppShell {
       this.rebuildAndRender();
     });
 
-    this.bindRange("ctrlWidthMm", "valWidthMm", (v) => { this.state.widthMm = Number(v); });
-    this.bindRange("ctrlHeightMm", "valHeightMm", (v) => { this.state.heightMm = Number(v); });
-    this.bindRange("ctrlMarginPx", "valMarginPx", (v) => {
-      this.state.innerMarginPx = Number(v);
-      this.preview2D.updateSettings({ innerMarginPx: this.state.innerMarginPx });
+    this.bindPaired({ idBase: "widthMm", min: 20, max: 240, decimals: 0, onValue: (v) => { this.state.widthMm = v; } });
+    this.bindPaired({ idBase: "heightMm", min: 20, max: 240, decimals: 0, onValue: (v) => { this.state.heightMm = v; } });
+    this.bindPaired({
+      idBase: "innerMarginPx",
+      min: 0,
+      max: 80,
+      decimals: 0,
+      onValue: (v) => {
+        this.state.innerMarginPx = v;
+        this.preview2D.updateSettings({ innerMarginPx: v });
+      }
     });
 
-    this.bindRange("ctrlBaseThick", "valBaseThick", (v) => { this.state.baseThicknessMm = Number(v); }, (v) => Number(v).toFixed(1));
-    this.bindRange("ctrlReliefDepth", "valReliefDepth", (v) => { this.state.reliefDepthMm = Number(v); }, (v) => Number(v).toFixed(1));
+    document.getElementById("ctrlFrameEnabled")?.addEventListener("change", (e) => {
+      this.state.frameEnabled = Boolean(e.target.checked);
+      this.rebuildAndRender();
+    });
+
+    this.bindPaired({
+      idBase: "frameOuterDia",
+      min: 15,
+      max: 260,
+      decimals: 1,
+      onValue: (v) => {
+        this.state.frameOuterDiameterMm = v;
+        if (this.state.frameInnerDiameterMm >= v) {
+          this.state.frameInnerDiameterMm = Math.max(10, Number((v - 4).toFixed(1)));
+          const innerRng = document.getElementById("rng_frameInnerDia");
+          const innerNum = document.getElementById("num_frameInnerDia");
+          const innerLbl = document.getElementById("lbl_frameInnerDia");
+          if (innerRng) innerRng.value = String(this.state.frameInnerDiameterMm);
+          if (innerNum) innerNum.value = this.state.frameInnerDiameterMm.toFixed(1);
+          if (innerLbl) innerLbl.textContent = this.state.frameInnerDiameterMm.toFixed(1);
+        }
+      }
+    });
+
+    this.bindPaired({
+      idBase: "frameInnerDia",
+      min: 10,
+      max: 250,
+      decimals: 1,
+      onValue: (v) => {
+        this.state.frameInnerDiameterMm = v;
+        if (this.state.frameOuterDiameterMm <= v) {
+          this.state.frameOuterDiameterMm = Number((v + 4).toFixed(1));
+          const outerRng = document.getElementById("rng_frameOuterDia");
+          const outerNum = document.getElementById("num_frameOuterDia");
+          const outerLbl = document.getElementById("lbl_frameOuterDia");
+          if (outerRng) outerRng.value = String(this.state.frameOuterDiameterMm);
+          if (outerNum) outerNum.value = this.state.frameOuterDiameterMm.toFixed(1);
+          if (outerLbl) outerLbl.textContent = this.state.frameOuterDiameterMm.toFixed(1);
+        }
+      }
+    });
+
+    this.bindPaired({ idBase: "baseThick", min: 0.6, max: 8.0, decimals: 1, onValue: (v) => { this.state.baseThicknessMm = v; } });
+    this.bindPaired({ idBase: "reliefDepth", min: 0.2, max: 6.0, decimals: 1, onValue: (v) => { this.state.reliefDepthMm = v; } });
 
     document.getElementById("ctrlTwoSided")?.addEventListener("change", (e) => {
       this.state.twoSided = Boolean(e.target.checked);
@@ -425,20 +484,34 @@ class StudioAppShell {
       this.rebuildAndRender();
     });
 
-    this.bindRange("ctrlMinThick", "valMinThick", (v) => { this.state.minThicknessMm = Number(v); }, (v) => Number(v).toFixed(1));
-    this.bindRange("ctrlMaxThick", "valMaxThick", (v) => { this.state.maxThicknessMm = Number(v); }, (v) => Number(v).toFixed(1));
+    this.bindPaired({ idBase: "minThick", min: 0.4, max: 2.5, decimals: 1, onValue: (v) => { this.state.minThicknessMm = v; } });
+    this.bindPaired({ idBase: "maxThick", min: 1.2, max: 6.0, decimals: 1, onValue: (v) => { this.state.maxThicknessMm = v; } });
 
     document.getElementById("ctrlBacklit")?.addEventListener("change", (e) => {
       this.state.backlit = Boolean(e.target.checked);
       this.rebuildAndRender();
     });
 
-    this.bindRange("ctrlZoomPct", "valZoomPct", (v) => {
-      this.state.zoomPct = Number(v);
-      this.preview2D.updateSettings({ zoomPct: this.state.zoomPct });
+    this.bindPaired({
+      idBase: "zoomPct",
+      min: 50,
+      max: 300,
+      decimals: 0,
+      onValue: (v) => {
+        this.state.zoomPct = v;
+        this.preview2D.updateSettings({ zoomPct: v });
+      }
     });
 
-    this.bindRange("ctrlSmooth", "valSmooth", (v) => { this.state.edgeSmoothStrength = Number(v); }, (v) => Math.round(Number(v) * 100));
+    this.bindPaired({
+      idBase: "smoothPct",
+      min: 0,
+      max: 100,
+      decimals: 0,
+      onValue: (v) => {
+        this.state.edgeSmoothStrength = Math.max(0, Math.min(1, v / 100));
+      }
+    });
 
     document.getElementById("ctrlFlipH")?.addEventListener("change", (e) => {
       this.state.flipHorizontal = Boolean(e.target.checked);
@@ -448,19 +521,48 @@ class StudioAppShell {
 
     document.getElementById("ctrlExportStlBtn")?.addEventListener("click", () => {
       if (!this.latestModelData) return;
-      const name = `${this.state.mode}_${this.state.shapeId}_${Math.round(this.state.widthMm)}x${Math.round(this.state.heightMm)}mm.stl`;
+      const name = `${this.state.mode}_${this.state.shapeId}_${Math.round(this.latestModelData.widthMm)}x${Math.round(this.latestModelData.heightMm)}mm.stl`;
       exportSolidModelToBinarySTL(this.latestModelData, name);
     });
   }
 
-  bindRange(inputId, labelId, setter, formatter = null) {
-    const input = document.getElementById(inputId);
-    const label = document.getElementById(labelId);
-    input?.addEventListener("input", (e) => {
-      setter(e.target.value);
-      if (label) {
-        label.textContent = formatter ? formatter(e.target.value) : e.target.value;
-      }
+  /**
+   * Szinkronban tartja a range csúszkát és a number beviteli mezőt.
+   */
+  bindPaired({ idBase, min, max, decimals = 0, onValue }) {
+    const rng = document.getElementById(`rng_${idBase}`);
+    const num = document.getElementById(`num_${idBase}`);
+    const lbl = document.getElementById(`lbl_${idBase}`);
+    if (!rng || !num) return;
+
+    const clampAndFormat = (raw) => {
+      const parsed = Number(raw);
+      if (!Number.isFinite(parsed)) return null;
+      const clamped = Math.max(min, Math.min(max, parsed));
+      const factor = Math.pow(10, decimals);
+      const rounded = Math.round(clamped * factor) / factor;
+      return {
+        numVal: rounded,
+        textVal: decimals > 0 ? rounded.toFixed(decimals) : String(Math.round(rounded))
+      };
+    };
+
+    rng.addEventListener("input", (e) => {
+      const res = clampAndFormat(e.target.value);
+      if (!res) return;
+      num.value = res.textVal;
+      if (lbl) lbl.textContent = res.textVal;
+      onValue(res.numVal);
+      this.rebuildAndRender();
+    });
+
+    num.addEventListener("change", (e) => {
+      const res = clampAndFormat(e.target.value);
+      if (!res) return;
+      num.value = res.textVal;
+      rng.value = String(res.numVal);
+      if (lbl) lbl.textContent = res.textVal;
+      onValue(res.numVal);
       this.rebuildAndRender();
     });
   }
@@ -486,7 +588,6 @@ class StudioAppShell {
     c.height = 256;
     const ctx = c.getContext("2d");
 
-    // Világos háttér + sötét belső motívumok (dombor módban sötét = kiemelkedő)
     ctx.fillStyle = "#f1f5f9";
     ctx.fillRect(0, 0, 256, 256);
 
