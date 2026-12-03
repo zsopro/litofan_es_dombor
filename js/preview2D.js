@@ -87,8 +87,9 @@ export class Preview2DPanel {
     if (this.hostEl) applyTranslationsToDOM(this.hostEl);
     this.render();
     applyTranslationsToDOM(box);
-    this.render();  }
+    this.render();
   }
+  
 
   render() {
     if (!this.maskCanvas) return;
