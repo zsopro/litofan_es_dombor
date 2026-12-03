@@ -4,7 +4,7 @@
  * választott alakzat maszkkal ellátott 2D kép) a beállítási panel vagy a munkaterület alatt.
  */
 
-import { isPointInShape } from "./shapeMask.js";
+import { isPointInShape } from "./shapeMask.js";\nimport { t, applyTranslationsToDOM } from "./i18n.js";
 
 export class Preview2DPanel {
   constructor(hostEl) {
@@ -31,17 +31,17 @@ export class Preview2DPanel {
       box.id = "restored2dPreviews";
       box.className = "control-group";
       box.innerHTML = `
-        <h4>2D előnézetek (Eredeti &amp; Maszk)</h4>
+        <h4 data-i18n="preview2d.title">2D előnézetek (Eredeti &amp; Maszk)</h4>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
           <div style="display:flex;flex-direction:column;gap:4px;">
-            <span style="font-size:0.72rem;color:#9aa6bc;">Eredeti kép</span>
+            <span style="font-size:0.72rem;color:#9aa6bc;" data-i18n="preview2d.original">Eredeti kép</span>'
             <div style="background:#0c0f14;border:1px solid #283246;border-radius:8px;aspect-ratio:1/1;display:flex;align-items:center;justify-content:center;overflow:hidden;">
               <img id="restoredOriginalImg" alt="Eredeti kép" style="max-width:100%;max-height:100%;object-fit:contain;display:none;" />
-              <span id="restoredOriginalEmpty" style="font-size:0.7rem;color:#64748b;padding:4px;text-align:center;">Alap minta</span>
+              <span id="restoredOriginalEmpty" style="font-size:0.7rem;color:#64748b;padding:4px;text-align:center;" data-i18n="preview2d.empty">Alap minta</span>
             </div>
           </div>
           <div style="display:flex;flex-direction:column;gap:4px;">
-            <span style="font-size:0.72rem;color:#9aa6bc;">Belső margó + alakzat maszk</span>
+            <span style="font-size:0.72rem;color:#9aa6bc;" data-i18n="preview2d.masked">Belső margó + alakzat maszk</span>
             <div style="background:#0c0f14;border:1px solid #283246;border-radius:8px;aspect-ratio:1/1;display:flex;align-items:center;justify-content:center;overflow:hidden;">
               <canvas id="restoredMaskCanvas" width="160" height="160" style="width:100%;height:100%;object-fit:contain;"></canvas>
             </div>
@@ -54,7 +54,7 @@ export class Preview2DPanel {
     this.imgEl = box.querySelector("#restoredOriginalImg");
     this.emptyEl = box.querySelector("#restoredOriginalEmpty");
     this.maskCanvas = box.querySelector("#restoredMaskCanvas");
-    this.render();
+    applyTranslationsToDOM(box);\n    this.render();\n  }
   }
 
   setSourceImage(imgEl, isUserUploaded = true) {
@@ -74,12 +74,12 @@ export class Preview2DPanel {
         this.emptyEl.style.display = "block";
       }
     }
-    this.render();
+    applyTranslationsToDOM(box);\n    this.render();\n  }
   }
 
   updateSettings(next) {
-    this.settings = { ...this.settings, ...next };
-    this.render();
+    this.settings = { ...this.settings, ...next };\n    if (this.hostEl) applyTranslationsToDOM(this.hostEl);\n    this.render();
+    applyTranslationsToDOM(box);\n    this.render();\n  }
   }
 
   render() {
