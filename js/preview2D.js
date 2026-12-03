@@ -4,7 +4,8 @@
  * választott alakzat maszkkal ellátott 2D kép) a beállítási panel vagy a munkaterület alatt.
  */
 
-import { isPointInShape } from "./shapeMask.js";\nimport { t, applyTranslationsToDOM } from "./i18n.js";
+import { isPointInShape } from "./shapeMask.js";
+import { t, applyTranslationsToDOM } from "./i18n.js";
 
 export class Preview2DPanel {
   constructor(hostEl) {
