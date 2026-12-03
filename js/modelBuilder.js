@@ -11,7 +11,7 @@
 import { isPointInShape } from "./shapeMask.js";
 
 export function buildStudioModelData(imgEl, state) {
-  const res = Math.max(48, Math.min(260, Math.round(state.resolution || 140)));
+  const res = Math.max(64, Math.min(420, Math.round(state.resolution || 240)));
   const widthMm = Math.max(15, Number(state.widthMm) || 80);
   const heightMm = Math.max(15, Number(state.heightMm) || 80);
 
@@ -210,7 +210,10 @@ export function buildStudioModelData(imgEl, state) {
   };
 }
 
-function smoothLuminanceGrid(src, mask, cols, rows, strength) {
+
+
+
+function smoothHeightGrid(src, mask, cols, rows, strength) {
   if (strength <= 0.001) return src;
   const out = new Float32Array(src.length);
   for (let r = 0; r < rows; r++) {
