@@ -1,10 +1,11 @@
 /**
  * js/modelBuilder.js
- * Felépíti a pontos magasságtér- és vastagságrácsot a Dombor és Litofán módokhoz:
- * - Dombor módban alapértelmezetten a SÖTÉT részek emelkednek ki (invertRelief: false -> sötét = magasabb),
+ * Felépíti a pontos magasságtér-, keret- és vastagságrácsot Dombor és Litofán módhoz:
+ * - Külső átmérő (frameOuterDiameterMm) és belső átmérő (frameInnerDiameterMm) alapján
+ *   minden alakzat körül generálható a 3D keret (mindkét módban: Dombor és Litofán).
+ * - Dombor módban alapértelmezetten a SÖTÉT részek emelkednek ki (invertRelief: false),
  *   valódi anyagvastagsággal (alaplap + kétoldali ±Z domborulat, hátoldalon tükrözve).
- * - Litofán módban változó falvastagságot állít elő (minThicknessMm..maxThicknessMm)
- *   és támogatja a sík / ívelt geometria paramétereket.
+ * - Litofán módban a sötét részek vastagabbak, a világosak vékonyabbak (minThicknessMm..maxThicknessMm).
  */
 
 import { isPointInShape } from "./shapeMask.js";
@@ -13,8 +14,17 @@ export function buildStudioModelData(imgEl, state) {
   const res = Math.max(48, Math.min(260, Math.round(state.resolution || 140)));
   const widthMm = Math.max(15, Number(state.widthMm) || 80);
   const heightMm = Math.max(15, Number(state.heightMm) || 80);
-  const aspect = widthMm / Math.max(1, heightMm);
 
+  // Keret átmérők (mm): külső és belső átmérő a választott alakzat köré
+  const frameEnabled = Boolean(state.frameEnabled ?? true);
+  const frameInnerDiameterMm = Math.max(10, Number(state.frameInnerDiameterMm ?? Math.min(widthMm, heightMm)));
+  const frameOuterDiameterMm = Math.max(frameInnerDiameterMm + 0.5, Number(state.frameOuterDiameterMm ?? (frameInnerDiameterMm + 8)));
+
+  // A teljes befoglaló méretet igazítjuk, ha a keret külső átmérője nagyobb
+  const totalWidthMm = frameEnabled ? Math.max(widthMm, frameOuterDiameterMm) : widthMm;
+  const totalHeightMm = frameEnabled ? Math.max(heightMm, frameOuterDiameterMm) : heightMm;
+
+  const aspect = totalWidthMm / Math.max(1, totalHeightMm);
   const cols = aspect >= 1 ? res : Math.max(32, Math.round(res * aspect));
   const rows = aspect >= 1 ? Math.max(32, Math.round(res / aspect)) : res;
 
@@ -26,24 +36,25 @@ export function buildStudioModelData(imgEl, state) {
   ctx.fillStyle = "#ffffff";
   ctx.fillRect(0, 0, cols, rows);
 
-  // Belső margó aránya (0..35%)
-  const marginRatio = Math.max(0, Math.min(0.35, (Number(state.innerMarginPx) || 0) / 280));
+  // Belső belső-átmérő / margó arány a belső képhez
+  const innerDiameterScale = Math.min(1.0, frameInnerDiameterMm / Math.max(1, frameOuterDiameterMm));
+  const marginRatio = Math.max(0, Math.min(0.42, (Number(state.innerMarginPx) || 0) / 280));
   const zoom = Math.max(0.5, Math.min(3.0, (Number(state.zoomPct) || 100) / 100));
   const panX = ((Number(state.offsetXPct) || 0) / 100) * cols;
   const panY = ((Number(state.offsetYPct) || 0) / 100) * rows;
 
   const padX = cols * marginRatio;
   const padY = rows * marginRatio;
-  const innerW = Math.max(6, cols - padX * 2);
-  const innerH = Math.max(6, rows - padY * 2);
+  const innerW = Math.max(6, (cols - padX * 2) * innerDiameterScale);
+  const innerH = Math.max(6, (rows - padY * 2) * innerDiameterScale);
 
   const imgW = imgEl.naturalWidth || imgEl.width || 1;
   const imgH = imgEl.naturalHeight || imgEl.height || 1;
   const baseScale = Math.min(innerW / imgW, innerH / imgH) * zoom;
   const drawW = imgW * baseScale;
   const drawH = imgH * baseScale;
-  const dx = padX + (innerW - drawW) / 2 + panX;
-  const dy = padY + (innerH - drawH) / 2 + panY;
+  const dx = (cols - drawW) / 2 + panX;
+  const dy = (rows - drawH) / 2 + panY;
 
   ctx.save();
   if (state.flipHorizontal) {
@@ -58,32 +69,42 @@ export function buildStudioModelData(imgEl, state) {
   const rgba = ctx.getImageData(0, 0, cols, rows).data;
   const n = cols * rows;
 
-  // Luminancia rács [0..1], ahol 0 = sötét, 1 = világos
   const lumGrid = new Float32Array(n);
-  const mask = new Uint8Array(n);
+  const bodyMask = new Uint8Array(n);
+  const frameMask = new Uint8Array(n);
 
   const cx = (cols - 1) / 2;
   const cy = (rows - 1) / 2;
-  const rx = Math.max(2, innerW / 2);
-  const ry = Math.max(2, innerH / 2);
 
-  const contrast = Number(state.contrast ?? 1.0);
+  // Belső alakzat sugara és külső keret sugara pixelben
+  const outerScale = frameEnabled ? 1.0 : innerDiameterScale;
+  const outerRx = Math.max(3, ((cols - padX * 2) / 2) * outerScale);
+  const outerRy = Math.max(3, ((rows - padY * 2) / 2) * outerScale);
+
+  const innerRx = Math.max(2, ((cols - padX * 2) / 2) * innerDiameterScale);
+  const innerRy = Math.max(2, ((rows - padY * 2) / 2) * innerDiameterScale);
+
+  const contrast = Number(state.contrast ?? 1.05);
   const gamma = Math.max(0.2, Number(state.gamma ?? 1.0));
+  const shapeId = state.shapeId || "circle";
 
   for (let r = 0; r < rows; r++) {
-    // 3D-ben r=0 alul van, canvasban srcY=rows-1 alul van
     const srcY = rows - 1 - r;
+    const yNormFromCenter = (rows - 1 - srcY) - cy;
     for (let c = 0; c < cols; c++) {
       const idx = r * cols + c;
       const pIdx = (srcY * cols + c) * 4;
 
-      const nx = (c - cx) / rx;
-      const ny = ((rows - 1 - srcY) - cy) / ry;
-      const inside = isPointInShape(state.shapeId || "circle", nx, ny) ? 1 : 0;
-      mask[idx] = inside;
+      const xFromCenter = c - cx;
+
+      const insideInner = isPointInShape(shapeId, xFromCenter / innerRx, yNormFromCenter / innerRy);
+      const insideOuter = isPointInShape(shapeId, xFromCenter / outerRx, yNormFromCenter / outerRy);
+
+      const isFrame = frameEnabled && insideOuter && !insideInner;
+      frameMask[idx] = isFrame ? 1 : 0;
+      bodyMask[idx] = insideOuter ? 1 : 0;
 
       let l = (0.299 * rgba[pIdx] + 0.587 * rgba[pIdx + 1] + 0.114 * rgba[pIdx + 2]) / 255;
-      // Kontraszt és gamma korrekció
       l = (l - 0.5) * contrast + 0.5;
       l = Math.max(0, Math.min(1, l));
       l = Math.pow(l, 1 / gamma);
@@ -91,21 +112,18 @@ export function buildStudioModelData(imgEl, state) {
     }
   }
 
-  // Finom szél- és felületsimítás (edgeSmoothStrength: 0..1)
   const smoothStrength = Math.max(0, Math.min(1, Number(state.edgeSmoothStrength ?? 0.45)));
-  const smoothedLum = smoothLuminanceGrid(lumGrid, mask, cols, rows, smoothStrength);
+  const smoothedLum = smoothLuminanceGrid(lumGrid, bodyMask, cols, rows, smoothStrength);
 
   const baseThicknessMm = Math.max(0.6, Number(state.baseThicknessMm) || 1.8);
-  const reliefDepthMm = Math.max(0.2, Number(state.reliefDepthMm) || 2.4);
+  const reliefDepthMm = Math.max(0.2, Number(state.reliefDepthMm) || 2.2);
   const twoSided = state.mode === "emboss" ? Boolean(state.twoSided ?? true) : false;
   const mirrorBack = state.mode === "emboss" ? Boolean(state.mirrorBack ?? true) : false;
-  // Dombor módban alapértelmezetten a SÖTÉT részek emelkednek ki (darkFactor = 1 - lum)
-  const invertRelief = Boolean(state.invertRelief ?? false);
+  const invertRelief = Boolean(state.invertRelief ?? false); // alap: sötét kiemelkedő
 
   const minLithoMm = Math.max(0.4, Number(state.minThicknessMm) || 0.8);
   const maxLithoMm = Math.max(minLithoMm + 0.2, Number(state.maxThicknessMm) || 3.2);
 
-  // Front (felső, +Z) és Back (alsó, -Z) magasságrácsok
   const frontZ = new Float32Array(n);
   const backZ = new Float32Array(n);
   const thicknessGrid = new Float32Array(n);
@@ -115,25 +133,38 @@ export function buildStudioModelData(imgEl, state) {
   for (let r = 0; r < rows; r++) {
     for (let c = 0; c < cols; c++) {
       const idx = r * cols + c;
-      if (!mask[idx]) {
+      if (!bodyMask[idx]) {
         frontZ[idx] = halfCore;
         backZ[idx] = twoSided ? -halfCore : 0;
-        thicknessGrid[idx] = twoSided ? baseThicknessMm : baseThicknessMm;
+        thicknessGrid[idx] = baseThicknessMm;
+        continue;
+      }
+
+      if (frameMask[idx]) {
+        // Keret sáv: külső és belső átmérő közötti határozott, tiszta perem
+        if (state.mode === "lithophane") {
+          const frameThick = Math.max(maxLithoMm, minLithoMm + 1.2);
+          frontZ[idx] = frameThick;
+          backZ[idx] = 0;
+          thicknessGrid[idx] = frameThick;
+        } else {
+          const frameHeight = halfCore + reliefDepthMm * 1.15;
+          frontZ[idx] = frameHeight;
+          backZ[idx] = twoSided ? -frameHeight : 0;
+          thicknessGrid[idx] = twoSided ? frameHeight * 2 : frameHeight;
+        }
         continue;
       }
 
       const lFront = smoothedLum[idx];
-      // Sötét = 1.0 kiemelkedés alapértelmezettként; ha invertRelief igaz, akkor világos = 1.0
       const heightFactorFront = invertRelief ? lFront : (1.0 - lFront);
 
       if (state.mode === "lithophane") {
-        // Litofán: sötét (alacsony lum) = vastagabb, világos (magas lum) = vékonyabb
         const lithoThick = minLithoMm + (1.0 - lFront) * (maxLithoMm - minLithoMm);
         frontZ[idx] = lithoThick;
         backZ[idx] = 0;
         thicknessGrid[idx] = lithoThick;
       } else {
-        // Dombor (medál / érme) mód: valódi anyagvastagság a központi mag köré építve
         const embossFront = heightFactorFront * reliefDepthMm;
         frontZ[idx] = halfCore + embossFront;
 
@@ -155,16 +186,20 @@ export function buildStudioModelData(imgEl, state) {
 
   return {
     mode: state.mode,
-    shapeId: state.shapeId || "circle",
+    shapeId,
     cols,
     rows,
-    widthMm,
-    heightMm,
-    mask,
+    widthMm: totalWidthMm,
+    heightMm: totalHeightMm,
+    mask: bodyMask,
+    frameMask,
     lumGrid: smoothedLum,
     frontZ,
     backZ,
     thicknessGrid,
+    frameEnabled,
+    frameOuterDiameterMm,
+    frameInnerDiameterMm,
     twoSided,
     mirrorBack,
     invertRelief,
