@@ -8,43 +8,14 @@
 import { ThreeViewport } from "./threeViewport.js";
 import { Preview2DPanel } from "./preview2D.js";
 import { buildStudioModelData } from "./modelBuilder.js";
-import { exportSolidModelToBinarySTL } from "./stlExporter.js";
+import { exportSolidModelToBinarySTL } from "./stlExporter.js";\nimport { getLanguage, setLanguage, applyTranslationsToDOM, t } from "./i18n.js";
+function getShapeLabel(shapeId) {
+  return t(`shape.${shapeId}`);
+}
 
-const SHAPE_LABELS_HU = {
-  rect: "Téglalap / Négyzet",
-  rect_rounded: "Lekerekített négyszög",
-  circle: "Kör medál",
-  oval: "Ovális / Ellipszis",
-  triangle: "Háromszög",
-  rhombus: "Rombusz",
-  trapezoid: "Trapéz",
-  pentagon: "Ötszög",
-  hexagon: "Hatszög",
-  heptagon: "Hétszög",
-  octagon: "Nyolcszög",
-  dodecagon: "Tizenkétszög",
-  semicircle: "Félkör",
-  ring: "Körgyűrű",
-  crescent: "Félhold",
-  star_5: "5 ágú csillag",
-  star_multi: "Többágú csillag",
-  heart: "Szív",
-  cross: "Kereszt",
-  arrow: "Nyíl",
-  banner: "Szalag / Banner",
-  cylinder: "Henger",
-  cone: "Kúp",
-  sphere: "Gömb",
-  pyramid: "Gúla / Hasáb"
-};
-
-const CAT_LABELS_HU = {
-  generators: "Módok / Generátorok",
-  shapes_basic: "Alap alakzatok",
-  shapes_polygons: "Sokszögek",
-  shapes_arcs_symbols: "Ívek és szimbólumok",
-  shapes_3d: "Térbeli formák"
-};
+function getCategoryLabel(catId) {
+  return t(`cat.${catId}`);
+}
 
 class StudioAppShell {
   constructor() {
