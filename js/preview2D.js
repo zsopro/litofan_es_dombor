@@ -78,8 +78,11 @@ export class Preview2DPanel {
   }
 
   updateSettings(next) {
-    this.settings = { ...this.settings, ...next };\n    if (this.hostEl) applyTranslationsToDOM(this.hostEl);\n    this.render();
-    applyTranslationsToDOM(box);\n    this.render();\n  }
+    this.settings = { ...this.settings, ...next };
+    if (this.hostEl) applyTranslationsToDOM(this.hostEl);
+    this.render();
+    applyTranslationsToDOM(box);
+    this.render();  }
   }
 
   render() {
