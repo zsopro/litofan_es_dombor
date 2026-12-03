@@ -1,8 +1,7 @@
 /**
  * js/threeViewport.js
- * Valódi térfogattal (felső + alsó felület + zárt oldalfalak) rendelkező Three.js renderelő
- * Dombor és Litofán módhoz, kétoldalas tükrözött domborítással és litofán átvilágítással.
- * Ha a böngészőben nem hozható létre WebGL kontextus (ANGLE/EGL hiba), kulturált 2D fallbacket ad.
+ * Valódi térfogatú 3D renderelő Dombor és Litofán módhoz, a teljes oldalbetöltés (window load)
+ * után történő biztonságos méretlekéréssel, hogy ne keletkezzen korai elrendezés-figyelmeztetés.
  */
 
 import * as THREE from "three";
@@ -21,12 +20,21 @@ export class ThreeViewport {
     this.lastModelData = null;
     this.lastMaterialPreset = "pla_white";
     this.lastBacklit = true;
+    this._initialized = false;
 
-    this.init();
+    if (document.readyState === "complete") {
+      requestAnimationFrame(() => this.init());
+    } else {
+      window.addEventListener("load", () => {
+        requestAnimationFrame(() => this.init());
+      }, { once: true });
+    }
   }
 
   init() {
-    if (!this.containerEl) return;
+    if (this._initialized || !this.containerEl) return;
+    this._initialized = true;
+
     const width = Math.max(1, this.containerEl.clientWidth || 640);
     const height = Math.max(1, this.containerEl.clientHeight || 420);
 
@@ -127,7 +135,6 @@ export class ThreeViewport {
     rimLight.position.set(-95, 95, -90);
     this.scene.add(rimLight);
 
-    // Háttérvilágítás fényforrás litofánhoz
     this.backLight = new THREE.PointLight(0xfff4d6, 1.8, 260);
     this.backLight.position.set(0, 0, -45);
     this.scene.add(this.backLight);
@@ -137,16 +144,13 @@ export class ThreeViewport {
     this.scene.add(grid);
   }
 
-  /**
-   * Valódi 3D szilárdtestet épít (felső felület + alsó felület + külső és belső peremfalak),
-   * hogy jól látszódjon az anyagvastagság, a kétoldalas domborulat és a litofán vastagság.
-   */
   updateSolidMesh(modelData, materialPreset = "pla_white", backlit = true) {
     this.lastModelData = modelData;
     this.lastMaterialPreset = materialPreset;
     this.lastBacklit = backlit;
 
     if (!this.webglAvailable || !this.scene || !this.meshGroup) {
+      if (!this._initialized) return;
       this.renderFallback2D();
       return;
     }
@@ -201,15 +205,12 @@ export class ThreeViewport {
 
         if (!mask[i00] || !mask[i10] || !mask[i01] || !mask[i11]) continue;
 
-        // Felső (+Z) felület
         const t00 = topMap[i00], t10 = topMap[i10], t01 = topMap[i01], t11 = topMap[i11];
         indices.push(t00, t10, t11, t00, t11, t01);
 
-        // Alsó (-Z) felület (fordított tekercseléssel, hogy kifelé nézzen)
         const b00 = botMap[i00], b10 = botMap[i10], b01 = botMap[i01], b11 = botMap[i11];
         indices.push(b00, b11, b10, b00, b01, b11);
 
-        // Szélfalak a maszk határán (valódi anyagvastagság oldalfalai)
         if (!isIn(r - 1, c) || !isIn(r - 1, c + 1)) {
           indices.push(b00, b10, t10, b00, t10, t00);
         }
