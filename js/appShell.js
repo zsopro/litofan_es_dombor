@@ -8,7 +8,8 @@
 import { ThreeViewport } from "./threeViewport.js";
 import { Preview2DPanel } from "./preview2D.js";
 import { buildStudioModelData } from "./modelBuilder.js";
-import { exportSolidModelToBinarySTL } from "./stlExporter.js";\nimport { getLanguage, setLanguage, applyTranslationsToDOM, t } from "./i18n.js";
+import { exportSolidModelToBinarySTL } from "./stlExporter.js";
+import { getLanguage, setLanguage, applyTranslationsToDOM, t } from "./i18n.js";
 function getShapeLabel(shapeId) {
   return t(`shape.${shapeId}`);
 }
