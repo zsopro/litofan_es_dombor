@@ -1,14 +1,13 @@
 /**
  * js/threeViewport.js
  * Valódi térfogatú 3D renderelő Dombor és Litofán módhoz.
- * Körkörös/íves alakzatoknál és kereteknél sugárirányú (poláris) szegmentált hálót épít
- * a fűrészfogas négyzetrács-lépcsők megszüntetésére, bilineáris magasságmintavételezéssel.
+ * Minden alakzatnál és keretnél sima peremű szilárdtest-hálót renderel,
+ * a referencia-rácsot pedig a modell alá helyezi, hogy ne metssze át a falakat.
  */
 
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
-
-const RADIAL_SHAPES = new Set(["circle", "oval", "ring", "semicircle", "cylinder", "sphere", "cone"]);
+import { buildSmoothThreeGeometry } from "./solidGeometryBuilder.js";
 
 export class ThreeViewport {
   constructor(containerEl) {
@@ -20,6 +19,7 @@ export class ThreeViewport {
     this.controls = null;
     this.meshGroup = null;
     this.backLight = null;
+    this.refGrid = null;
     this.lastModelData = null;
     this.lastMaterialPreset = "pla_white";
     this.lastBacklit = true;
@@ -144,143 +144,9 @@ export class ThreeViewport {
 
     const grid = new THREE.GridHelper(180, 18, 0x2c3648, 0x1a2230);
     grid.rotation.x = Math.PI / 2;
+    grid.position.z = -14;
+    this.refGrid = grid;
     this.scene.add(grid);
-  }
-
-  sampleGridBilinear(grid, cols, rows, widthMm, heightMm, x, y) {
-    const halfW = widthMm / 2;
-    const halfH = heightMm / 2;
-    const u = ((x + halfW) / Math.max(1e-6, widthMm)) * (cols - 1);
-    const v = ((y + halfH) / Math.max(1e-6, heightMm)) * (rows - 1);
-
-    const c0 = Math.max(0, Math.min(cols - 1, Math.floor(u)));
-    const r0 = Math.max(0, Math.min(rows - 1, Math.floor(v)));
-    const c1 = Math.min(cols - 1, c0 + 1);
-    const r1 = Math.min(rows - 1, r0 + 1);
-
-    const fc = Math.max(0, Math.min(1, u - c0));
-    const fr = Math.max(0, Math.min(1, v - r0));
-
-    const v00 = grid[r0 * cols + c0];
-    const v10 = grid[r0 * cols + c1];
-    const v01 = grid[r1 * cols + c0];
-    const v11 = grid[r1 * cols + c1];
-
-    const top = v00 * (1 - fc) + v10 * fc;
-    const bot = v01 * (1 - fc) + v11 * fc;
-    return top * (1 - fr) + bot * fr;
-  }
-
-  buildRadialSmoothGeometry(modelData) {
-    const {
-      cols, rows, widthMm, heightMm, frontZ, backZ,
-      frameEnabled, frameOuterDiameterMm, frameInnerDiameterMm,
-      twoSided, baseThicknessMm, reliefDepthMm, mode, minLithoMm, maxLithoMm, shapeId
-    } = modelData;
-
-    const segs = 224;
-    const rings = 44;
-
-    const hasFrame = Boolean(frameEnabled);
-    const outerRx = hasFrame ? (frameOuterDiameterMm / 2) : (widthMm / 2);
-    const outerRy = hasFrame ? (frameOuterDiameterMm / 2) : (heightMm / 2);
-    const ovalScaleY = shapeId === "oval" ? 0.72 : 1.0;
-
-    const innerScale = hasFrame
-      ? Math.max(0.05, Math.min(0.98, frameInnerDiameterMm / Math.max(1, frameOuterDiameterMm)))
-      : 1.0;
-
-    const halfCore = (Number(baseThicknessMm) || 1.8) / 2;
-    const relDepth = Number(reliefDepthMm) || 2.2;
-    const frameTopZ = mode === "lithophane"
-      ? Math.max(Number(maxLithoMm) || 3.2, (Number(minLithoMm) || 0.8) + 1.2)
-      : halfCore + relDepth * 1.15;
-    const frameBotZ = mode === "lithophane" ? 0 : (twoSided ? -frameTopZ : 0);
-
-    const positions = [];
-    const indices = [];
-
-    // Every ring k in [0..rings] has (segs + 1) vertices around angle
-    // Top ring indices: topIdx(k, s) = (k * (segs + 1) + s) * 2
-    // Bot ring indices: botIdx(k, s) = topIdx(k, s) + 1
-    const topV = (k, s) => (k * (segs + 1) + s) * 2;
-    const botV = (k, s) => topV(k, s) + 1;
-
-    for (let k = 0; k <= rings; k++) {
-      const t = k / rings; // 0 = center/inner, 1 = outer perimeter
-      for (let s = 0; s <= segs; s++) {
-        const theta = (s / segs) * Math.PI * 2;
-        const cosT = Math.cos(theta);
-        const sinT = Math.sin(theta);
-
-        let x, y, zTop, zBot;
-        if (hasFrame) {
-          // 0..0.82: inner artwork disk, 0.82..0.86: inner step, 0.86..1.0: smooth outer frame ring
-          if (t <= 0.82) {
-            const rt = (t / 0.82) * innerScale;
-            x = cosT * outerRx * rt;
-            y = sinT * outerRy * rt * ovalScaleY;
-            zTop = this.sampleGridBilinear(frontZ, cols, rows, widthMm, heightMm, x, y);
-            zBot = this.sampleGridBilinear(backZ, cols, rows, widthMm, heightMm, x, y);
-          } else if (t <= 0.86) {
-            const st = (t - 0.82) / 0.04;
-            x = cosT * outerRx * innerScale;
-            y = sinT * outerRy * innerScale * ovalScaleY;
-            const innerZTop = this.sampleGridBilinear(frontZ, cols, rows, widthMm, heightMm, x, y);
-            const innerZBot = this.sampleGridBilinear(backZ, cols, rows, widthMm, heightMm, x, y);
-            zTop = innerZTop * (1 - st) + frameTopZ * st;
-            zBot = innerZBot * (1 - st) + frameBotZ * st;
-          } else {
-            const ft = (t - 0.86) / 0.14;
-            const rFrac = innerScale + ft * (1.0 - innerScale);
-            x = cosT * outerRx * rFrac;
-            y = sinT * outerRy * rFrac * ovalScaleY;
-            zTop = frameTopZ;
-            zBot = frameBotZ;
-          }
-        } else {
-          x = cosT * outerRx * t;
-          y = sinT * outerRy * t * ovalScaleY;
-          zTop = this.sampleGridBilinear(frontZ, cols, rows, widthMm, heightMm, x, y);
-          zBot = this.sampleGridBilinear(backZ, cols, rows, widthMm, heightMm, x, y);
-        }
-
-        positions.push(x, y, zTop);
-        positions.push(x, y, zBot);
-      }
-    }
-
-    for (let k = 0; k < rings; k++) {
-      for (let s = 0; s < segs; s++) {
-        const t00 = topV(k, s);
-        const t10 = topV(k, s + 1);
-        const t01 = topV(k + 1, s);
-        const t11 = topV(k + 1, s + 1);
-        indices.push(t00, t10, t11, t00, t11, t01);
-
-        const b00 = botV(k, s);
-        const b10 = botV(k, s + 1);
-        const b01 = botV(k + 1, s);
-        const b11 = botV(k + 1, s + 1);
-        indices.push(b00, b11, b10, b00, b01, b11);
-      }
-    }
-
-    // Smooth outer cylindrical/elliptical rim wall along k = rings
-    const kRim = rings;
-    for (let s = 0; s < segs; s++) {
-      const t0 = topV(kRim, s);
-      const t1 = topV(kRim, s + 1);
-      const b0 = botV(kRim, s);
-      const b1 = botV(kRim, s + 1);
-      indices.push(b0, b1, t1, b0, t1, t0);
-    }
-
-    const geometry = new THREE.BufferGeometry();
-    geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
-    geometry.setIndex(indices);
-    geometry.computeVertexNormals();
-    return geometry;
   }
 
   updateSolidMesh(modelData, materialPreset = "pla_white", backlit = true) {
@@ -305,74 +171,11 @@ export class ThreeViewport {
       this.backLight.intensity = (modelData.mode === "lithophane" && backlit) ? 3.2 : 0.6;
     }
 
-    let geometry;
-    if (RADIAL_SHAPES.has(modelData.shapeId)) {
-      geometry = this.buildRadialSmoothGeometry(modelData);
-    } else {
-      const { cols, rows, widthMm, heightMm, mask, frontZ, backZ } = modelData;
-      const stepX = widthMm / Math.max(1, cols - 1);
-      const stepY = heightMm / Math.max(1, rows - 1);
-      const halfW = widthMm / 2;
-      const halfH = heightMm / 2;
-
-      const positions = [];
-      const indices = [];
-
-      const topMap = new Int32Array(cols * rows).fill(-1);
-      const botMap = new Int32Array(cols * rows).fill(-1);
-
-      for (let r = 0; r < rows; r++) {
-        for (let c = 0; c < cols; c++) {
-          const idx = r * cols + c;
-          if (!mask[idx]) continue;
-
-          const x = -halfW + c * stepX;
-          const y = -halfH + r * stepY;
-
-          topMap[idx] = positions.length / 3;
-          positions.push(x, y, frontZ[idx]);
-
-          botMap[idx] = positions.length / 3;
-          positions.push(x, y, backZ[idx]);
-        }
-      }
-
-      const isIn = (r, c) => r >= 0 && r < rows && c >= 0 && c < cols && mask[r * cols + c] === 1;
-
-      for (let r = 0; r < rows - 1; r++) {
-        for (let c = 0; c < cols - 1; c++) {
-          const i00 = r * cols + c;
-          const i10 = r * cols + (c + 1);
-          const i01 = (r + 1) * cols + c;
-          const i11 = (r + 1) * cols + (c + 1);
-
-          if (!mask[i00] || !mask[i10] || !mask[i01] || !mask[i11]) continue;
-
-          const t00 = topMap[i00], t10 = topMap[i10], t01 = topMap[i01], t11 = topMap[i11];
-          indices.push(t00, t10, t11, t00, t11, t01);
-
-          const b00 = botMap[i00], b10 = botMap[i10], b01 = botMap[i01], b11 = botMap[i11];
-          indices.push(b00, b11, b10, b00, b01, b11);
-
-          if (!isIn(r - 1, c) || !isIn(r - 1, c + 1)) {
-            indices.push(b00, b10, t10, b00, t10, t00);
-          }
-          if (!isIn(r + 2, c) || !isIn(r + 2, c + 1)) {
-            indices.push(b11, b01, t01, b11, t01, t11);
-          }
-          if (!isIn(r, c - 1) || !isIn(r + 1, c - 1)) {
-            indices.push(b01, b00, t00, b01, t00, t01);
-          }
-          if (!isIn(r, c + 2) || !isIn(r + 1, c + 2)) {
-            indices.push(b10, b11, t11, b10, t11, t10);
-          }
-        }
-      }
-
-      geometry = new THREE.BufferGeometry();
-      geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
-      geometry.setIndex(indices);
-      geometry.computeVertexNormals();
+    const geometry = buildSmoothThreeGeometry(modelData);
+    geometry.computeBoundingBox();
+    if (this.refGrid && geometry.boundingBox) {
+      const minZ = geometry.boundingBox.min.z;
+      this.refGrid.position.z = Math.min(-8, minZ - 6);
     }
 
     const material = this.createMaterial(modelData.mode, materialPreset, backlit);
