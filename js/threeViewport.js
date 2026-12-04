@@ -19,7 +19,7 @@ export class ThreeViewport {
     this.backLight = null;
     this.lastModelData = null;
     this.lastMaterialPreset = "pla_white";
-    this.lastBacklit = true;f
+    this.lastBacklit = true;
     this._initialized = false;
 
     if (document.readyState === "complete") {
