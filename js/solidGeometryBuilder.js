@@ -1,62 +1,31 @@
-/**
- * js/solidGeometryBuilder.js
- * 3D szilárdtest-háló generátor:
- * - Egyetlen középponti csúcspont (r = 0), elfajult poláris csúcsok nélkül.
- * - Konstans falvastagságú (offsetelt) belső keretkontúr a külső keretkontúr mentén.
- * - Belső keret sarok-lekerekítés (0..100%) és élközép-görbítés / torzítás (-100..+100%).
- */
+oundaryRadius(shapeId, cosT, sinT) {
+  const maxR = 1.42;
+  const samples = 240;
+  let lastInsideR = 0.05;
 
-import * as THREE from "three";
-import { isPointInShape } from "./shapeMask.js";
-
-function sampleGridBilinear(grid, cols, rows, widthMm, heightMm, x, y) {
-  const halfW = Math.max(1e-3, widthMm / 2);
-  const halfH = Math.max(1e-3, heightMm / 2);
-  const u = ((x + halfW) / (halfW * 2)) * (cols - 1);
-  const v = ((y + halfH) / (halfH * 2)) * (rows - 1);
-
-  const c0 = Math.max(0, Math.min(cols - 1, Math.floor(u)));
-  const r0 = Math.max(0, Math.min(rows - 1, Math.floor(v)));
-  const c1 = Math.min(cols - 1, c0 + 1);
-  const r1 = Math.min(rows - 1, r0 + 1);
-
-  const fc = Math.max(0, Math.min(1, u - c0));
-  const fr = Math.max(0, Math.min(1, v - r0));
-
-  const v00 = grid[r0 * cols + c0];
-  const v10 = grid[r0 * cols + c1];
-  const v01 = grid[r1 * cols + c0];
-  const v11 = grid[r1 * cols + c1];
-
-  const top = v00 * (1 - fc) + v10 * fc;
-  const bot = v01 * (1 - fc) + v11 * fc;
-  return top * (1 - fr) + bot * fr;
-}
-
-function findBoundaryRadius(shapeId, cosT, sinT) {
-  let lo = 0.0;
-  let hi = 1.42;
-
-  if (!isPointInShape(shapeId, 0, 0)) {
-    let best = 0.05;
-    for (let step = 1; step <= 120; step++) {
-      const r = (step / 120) * 1.35;
-      if (isPointInShape(shapeId, cosT * r, sinT * r)) {
-        best = r;
+  // Folytonos sugár-letapogatás, hogy törött/lépcsős alakzatoknál (pl. nyíl, kereszt, banner)
+  // ne ugorjon át üres részeket vagy ne hozzon létre kiugró tüskéket.
+  for (let i = 1; i <= samples; i++) {
+    const r = (i / samples) * maxR;
+    if (isPointInShape(shapeId, cosT * r, sinT * r)) {
+      lastInsideR = r;
+    } else if (i > 12 && lastInsideR > 0.1) {
+      // Finom bináris finomítás az utolsó belső és első külső pont között
+      let lo = ((i - 1) / samples) * maxR;
+      let hi = r;
+      for (let b = 0; b < 14; b++) {
+        const mid = (lo + hi) * 0.5;
+        if (isPointInShape(shapeId, cosT * mid, sinT * mid)) {
+          lo = mid;
+        } else {
+          hi = mid;
+        }
       }
+      return Math.max(0.05, Math.min(1.414, lo));
     }
-    return Math.max(0.05, best);
   }
 
-  for (let i = 0; i < 28; i++) {
-    const mid = (lo + hi) * 0.5;
-    if (isPointInShape(shapeId, cosT * mid, sinT * mid)) {
-      lo = mid;
-    } else {
-      hi = mid;
-    }
-  }
-  return Math.max(0.05, Math.min(1.414, lo));
+  return Math.max(0.05, Math.min(1.414, lastInsideR));
 }
 
 function smoothClosedContour(xs, ys, passes = 2) {
@@ -81,8 +50,8 @@ function smoothClosedContour(xs, ys, passes = 2) {
 }
 
 /**
- * Alkalmazza a belső keret sarok-lekerekítését (0..100%) és az élek középpontjának
- * ívelését / torzítását (-100..+100%) a zárt belső kontúron.
+ * Alkalmazza a belső keret sarok-lekerekítését / letörését (0..100%, alap: 0)
+ * és az élek középpontjának ívelését / torzítását (-100..+100%, alap: 0).
  */
 function shapeInnerContour(rawX, rawY, wallThicknessMm, cornerRadiusPct, edgeBowPct) {
   const n = rawX.length - 1;
@@ -103,32 +72,37 @@ function shapeInnerContour(rawX, rawY, wallThicknessMm, cornerRadiusPct, edgeBow
     ys[i] = oy * scale;
   }
 
-  // Sarok-lekerekítés: a sarkok (ahol a szomszédos pontokhoz képest nagyobb a törésszög/távolság)
-  // lágyabb ívet kapnak, míg 0%-nál élesebb sarkok maradnak.
+  // Gazdagabb, nagyobb ív-letörés a belső keret sarkain/átmenetein (0%-nál érintetlen / 0 torzítás)
   if (cornerAmt > 0.001) {
-    const passes = Math.max(1, Math.round(1 + cornerAmt * 8));
+    const passes = Math.max(2, Math.round(2 + cornerAmt * 22));
     const smoothed = smoothClosedContour(xs, ys, passes);
-    xs = smoothed.xs;
-    ys = smoothed.ys;
+    // További sugárirányú ív-kerekítés a sarkoknál, hogy nagyobb, hangsúlyosabb ívet adjon
+    const radialBoost = cornerAmt * wallThicknessMm * 0.45;
+    for (let i = 0; i < n; i++) {
+      const x = smoothed.xs[i];
+      const y = smoothed.ys[i];
+      const r = Math.hypot(x, y) || 1;
+      xs[i] = x - (x / r) * radialBoost * 0.35;
+      ys[i] = y - (y / r) * radialBoost * 0.35;
+    }
+    xs[n] = xs[0];
+    ys[n] = ys[0];
   }
 
-  // Élközép-görbítés: minden él/szektor közepén (ahol a pont távolabb van a középponttól az átlaghoz képest,
-  // vagy a szög-szektor közepén) behúzza vagy kitolja a belső élt.
+  // Élközép-görbítés: alapból 0% (egyenes / torzítatlan), +- irányban az él közepét íveli
   if (Math.abs(bowAmt) > 0.001) {
     const bowedX = new Float32Array(n + 1);
     const bowedY = new Float32Array(n + 1);
-    const maxBowMm = Math.max(2.0, wallThicknessMm * 1.4);
+    const maxBowMm = Math.max(3.5, wallThicknessMm * 2.2);
 
     for (let i = 0; i < n; i++) {
       const x = xs[i];
       const y = ys[i];
       const theta = (i / n) * Math.PI * 2;
-      // 4 oldalú / szimmetrikus élközép súly: oldalfelezőknél maximum (1), sarkoknál/átlóknál 0
-      const edgeMidWeight = Math.pow(Math.abs(Math.cos(2 * theta)), 1.35);
+      const edgeMidWeight = Math.pow(Math.abs(Math.cos(2 * theta)), 1.25);
       const r = Math.hypot(x, y) || 1;
       const ux = x / r;
       const uy = y / r;
-      // Pozitív érték kifelé/tágítva (vagy befelé) görbíti az él közepét
       const delta = bowAmt * maxBowMm * edgeMidWeight;
       bowedX[i] = x + ux * delta;
       bowedY[i] = y + uy * delta;
@@ -146,7 +120,7 @@ export function buildSmoothSolidMeshArrays(modelData) {
   const {
     cols, rows, widthMm, heightMm, artWidthMm, artHeightMm, frontZ, backZ,
     frameEnabled, frameOuterDiameterMm, frameInnerDiameterMm,
-    frameInnerCornerRadiusPct = 20, frameEdgeBowPct = 0,
+    frameInnerCornerRadiusPct = 0, frameEdgeBowPct = 0,
     twoSided, baseThicknessMm, reliefDepthMm, mode, minLithoMm, maxLithoMm, shapeId
   } = modelData;
 
