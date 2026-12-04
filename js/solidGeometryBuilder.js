@@ -1,10 +1,9 @@
 /**
  * js/solidGeometryBuilder.js
- * Javított, zárt, fűrészfog-, kiugró-csúcs- és középponti-elfajulás-mentes 3D szilárdtest-háló.
- * - Középpontban (r = 0) egyetlen csúcspont található (nincs 361 darab azonos pontra eső elfajult háromszög),
- *   így a modell közepén sem jelenik meg moiré / négyszögletű renderelési hiba.
- * - Konstans falvastagságú (offsetelt) belső keretkontúr minden alakzatnál.
- * - Függőleges belső keretfalak és zárt külső palást, helyes normálvektorokkal.
+ * 3D szilárdtest-háló generátor:
+ * - Egyetlen középponti csúcspont (r = 0), elfajult poláris csúcsok nélkül.
+ * - Konstans falvastagságú (offsetelt) belső keretkontúr a külső keretkontúr mentén.
+ * - Belső keret sarok-lekerekítés (0..100%) és élközép-görbítés / torzítás (-100..+100%).
  */
 
 import * as THREE from "three";
@@ -81,10 +80,73 @@ function smoothClosedContour(xs, ys, passes = 2) {
   return { xs: curX, ys: curY };
 }
 
+/**
+ * Alkalmazza a belső keret sarok-lekerekítését (0..100%) és az élek középpontjának
+ * ívelését / torzítását (-100..+100%) a zárt belső kontúron.
+ */
+function shapeInnerContour(rawX, rawY, wallThicknessMm, cornerRadiusPct, edgeBowPct) {
+  const n = rawX.length - 1;
+  const cornerAmt = Math.max(0, Math.min(1, (Number(cornerRadiusPct) || 0) / 100));
+  const bowAmt = Math.max(-1, Math.min(1, (Number(edgeBowPct) || 0) / 100));
+
+  // Alap eltolás állandó falvastagsággal a sugár mentén
+  let xs = new Float32Array(n + 1);
+  let ys = new Float32Array(n + 1);
+
+  for (let i = 0; i <= n; i++) {
+    const ox = rawX[i];
+    const oy = rawY[i];
+    const len = Math.hypot(ox, oy) || 1;
+    const targetLen = Math.max(len * 0.15, len - wallThicknessMm);
+    const scale = targetLen / len;
+    xs[i] = ox * scale;
+    ys[i] = oy * scale;
+  }
+
+  // Sarok-lekerekítés: a sarkok (ahol a szomszédos pontokhoz képest nagyobb a törésszög/távolság)
+  // lágyabb ívet kapnak, míg 0%-nál élesebb sarkok maradnak.
+  if (cornerAmt > 0.001) {
+    const passes = Math.max(1, Math.round(1 + cornerAmt * 8));
+    const smoothed = smoothClosedContour(xs, ys, passes);
+    xs = smoothed.xs;
+    ys = smoothed.ys;
+  }
+
+  // Élközép-görbítés: minden él/szektor közepén (ahol a pont távolabb van a középponttól az átlaghoz képest,
+  // vagy a szög-szektor közepén) behúzza vagy kitolja a belső élt.
+  if (Math.abs(bowAmt) > 0.001) {
+    const bowedX = new Float32Array(n + 1);
+    const bowedY = new Float32Array(n + 1);
+    const maxBowMm = Math.max(2.0, wallThicknessMm * 1.4);
+
+    for (let i = 0; i < n; i++) {
+      const x = xs[i];
+      const y = ys[i];
+      const theta = (i / n) * Math.PI * 2;
+      // 4 oldalú / szimmetrikus élközép súly: oldalfelezőknél maximum (1), sarkoknál/átlóknál 0
+      const edgeMidWeight = Math.pow(Math.abs(Math.cos(2 * theta)), 1.35);
+      const r = Math.hypot(x, y) || 1;
+      const ux = x / r;
+      const uy = y / r;
+      // Pozitív érték kifelé/tágítva (vagy befelé) görbíti az él közepét
+      const delta = bowAmt * maxBowMm * edgeMidWeight;
+      bowedX[i] = x + ux * delta;
+      bowedY[i] = y + uy * delta;
+    }
+    bowedX[n] = bowedX[0];
+    bowedY[n] = bowedY[0];
+    xs = bowedX;
+    ys = bowedY;
+  }
+
+  return { xs, ys };
+}
+
 export function buildSmoothSolidMeshArrays(modelData) {
   const {
     cols, rows, widthMm, heightMm, artWidthMm, artHeightMm, frontZ, backZ,
     frameEnabled, frameOuterDiameterMm, frameInnerDiameterMm,
+    frameInnerCornerRadiusPct = 20, frameEdgeBowPct = 0,
     twoSided, baseThicknessMm, reliefDepthMm, mode, minLithoMm, maxLithoMm, shapeId
   } = modelData;
 
@@ -111,8 +173,6 @@ export function buildSmoothSolidMeshArrays(modelData) {
 
   const rawOuterX = new Float32Array(segs + 1);
   const rawOuterY = new Float32Array(segs + 1);
-  const rawInnerX = new Float32Array(segs + 1);
-  const rawInnerY = new Float32Array(segs + 1);
 
   for (let s = 0; s <= segs; s++) {
     const theta = (s / segs) * Math.PI * 2;
@@ -120,29 +180,15 @@ export function buildSmoothSolidMeshArrays(modelData) {
     const sinT = Math.sin(theta);
 
     const r = findBoundaryRadius(shapeId || "circle", cosT, sinT);
-    const ox = cosT * r * outerRx;
-    const oy = sinT * r * outerRy;
-    rawOuterX[s] = ox;
-    rawOuterY[s] = oy;
-
-    if (hasFrame) {
-      const len = Math.hypot(ox, oy) || 1;
-      const targetLen = Math.max(len * 0.15, len - wallThicknessMm);
-      const scale = targetLen / len;
-      rawInnerX[s] = ox * scale;
-      rawInnerY[s] = oy * scale;
-    } else {
-      rawInnerX[s] = ox;
-      rawInnerY[s] = oy;
-    }
+    rawOuterX[s] = cosT * r * outerRx;
+    rawOuterY[s] = sinT * r * outerRy;
   }
 
   const { xs: outerPtsX, ys: outerPtsY } = smoothClosedContour(rawOuterX, rawOuterY, 2);
   const { xs: innerPtsX, ys: innerPtsY } = hasFrame
-    ? smoothClosedContour(rawInnerX, rawInnerY, 2)
+    ? shapeInnerContour(outerPtsX, outerPtsY, wallThicknessMm, frameInnerCornerRadiusPct, frameEdgeBowPct)
     : { xs: outerPtsX, ys: outerPtsY };
 
-  // Gyűrűk: k = 1 .. totalRings (k = 0 különálló egyetlen középponti csúcspont!)
   const innerRings = radialSteps;
   const frameRings = hasFrame ? 8 : 0;
   const totalRings = hasFrame ? (innerRings + 1 + frameRings) : radialSteps;
@@ -150,7 +196,6 @@ export function buildSmoothSolidMeshArrays(modelData) {
   const positions = [];
   const indices = [];
 
-  // Egyetlen középponti csúcspont (0: top, 1: bottom)
   const cZTop = sampleGridBilinear(frontZ, cols, rows, sampleW, sampleH, 0, 0);
   const cZBot = sampleGridBilinear(backZ, cols, rows, sampleW, sampleH, 0, 0);
   positions.push(0, 0, cZTop);
@@ -196,7 +241,6 @@ export function buildSmoothSolidMeshArrays(modelData) {
     }
   }
 
-  // Középpont összekötése az első (k = 1) gyűrűvel (elfajult háromszögek nélkül)
   for (let s = 0; s < segs; s++) {
     const t1 = topV(1, s);
     const t2 = topV(1, s + 1);
@@ -207,7 +251,6 @@ export function buildSmoothSolidMeshArrays(modelData) {
     indices.push(centerBotV, b1, b2);
   }
 
-  // Felső (+Z) és alsó (-Z) gyűrűs felületek (k = 1 .. totalRings - 1)
   for (let k = 1; k < totalRings; k++) {
     for (let s = 0; s < segs; s++) {
       const t00 = topV(k, s);
@@ -224,7 +267,6 @@ export function buildSmoothSolidMeshArrays(modelData) {
     }
   }
 
-  // Zárt külső oldalfal (+R irányba néző normálvektorral)
   for (let s = 0; s < segs; s++) {
     const t0 = topV(totalRings, s);
     const t1 = topV(totalRings, s + 1);
