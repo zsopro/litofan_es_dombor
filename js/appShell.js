@@ -10,6 +10,7 @@ import { Preview2DPanel } from "./preview2D.js";
 import { buildStudioModelData } from "./modelBuilder.js";
 import { exportSolidModelToBinarySTL } from "./stlExporter.js";
 import { getLanguage, setLanguage, applyTranslationsToDOM, t } from "./i18n.js";
+
 function getShapeLabel(shapeId) {
   return t(`shape.${shapeId}`);
 }
@@ -40,11 +41,13 @@ class StudioAppShell {
       contrast: 1.05,
       gamma: 1.0,
       edgeSmoothStrength: 0.45,
-      resolution: 140,
+      resolution: 320,
       // 3D keret paraméterek (külső és belső átmérő mm-ben)
       frameEnabled: true,
       frameOuterDiameterMm: 86,
       frameInnerDiameterMm: 76,
+      frameInnerCornerRadiusPct: 20,
+      frameEdgeBowPct: 0,
       // Dombor paraméterek: alapértelmezetten SÖTÉT kiemelkedő + KÉTOLDALAS tükrözve
       baseThicknessMm: 1.8,
       reliefDepthMm: 2.2,
@@ -198,7 +201,7 @@ class StudioAppShell {
       const headerBtn = document.createElement("button");
       headerBtn.type = "button";
       headerBtn.className = "menu-category-header";
-      headerBtn.innerHTML = `<span>${getCategoryLabel(cat.id)}<span>▾</span>`;
+      headerBtn.innerHTML = `<span>${getCategoryLabel(cat.id)}</span><span>▾</span>`;
       headerBtn.addEventListener("click", () => {
         catEl.classList.toggle("is-open");
       });
@@ -319,6 +322,8 @@ class StudioAppShell {
       </label>
       ${this.renderPairedParam({ idBase: "frameOuterDia", label: t("param.frameOuterDia"), unit: "mm", min: 15, max: 260, step: 0.5, value: this.state.frameOuterDiameterMm, decimals: 1 })}
       ${this.renderPairedParam({ idBase: "frameInnerDia", label: t("param.frameInnerDia"), unit: "mm", min: 10, max: 250, step: 0.5, value: this.state.frameInnerDiameterMm, decimals: 1 })}
+      ${this.renderPairedParam({ idBase: "frameInnerCorner", label: t("param.frameInnerCorner"), unit: "%", min: 0, max: 100, step: 1, value: this.state.frameInnerCornerRadiusPct })}
+      ${this.renderPairedParam({ idBase: "frameEdgeBow", label: t("param.frameEdgeBow"), unit: "%", min: -100, max: 100, step: 1, value: this.state.frameEdgeBowPct })}
     `;
 
     const specificCard = document.createElement("div");
@@ -399,38 +404,15 @@ class StudioAppShell {
     this.bindPaired({ idBase: "widthMm", min: 20, max: 240, decimals: 0, onValue: (v) => { this.state.widthMm = v; } });
     this.bindPaired({ idBase: "heightMm", min: 20, max: 240, decimals: 0, onValue: (v) => { this.state.heightMm = v; } });
     this.bindPaired({
-      idBase: "zoomPct",
-      min: 50,
-      max: 300,
+      idBase: "innerMarginPx",
+      min: 0,
+      max: 80,
       decimals: 0,
       onValue: (v) => {
-        this.state.zoomPct = v;
-        this.preview2D.updateSettings({ zoomPct: v });
+        this.state.innerMarginPx = v;
+        this.preview2D.updateSettings({ innerMarginPx: v });
       }
     });
-    this.bindPaired({
-      idBase: "offsetX",
-      min: -100,
-      max: 100,
-      decimals: 0,
-      onValue: (v) => {
-        this.state.offsetXPct = v;
-        this.preview2D.updateSettings({ offsetXPct: v });
-      }
-    });
-
-    this.bindPaired({
-      idBase: "offsetY",
-      min: -100,
-      max: 100,
-      decimals: 0,
-      onValue: (v) => {
-        this.state.offsetYPct = v;
-        this.preview2D.updateSettings({ offsetYPct: v });
-      }
-    });
-
-    
 
     document.getElementById("ctrlFrameEnabled")?.addEventListener("change", (e) => {
       this.state.frameEnabled = Boolean(e.target.checked);
@@ -454,6 +436,22 @@ class StudioAppShell {
           if (innerLbl) innerLbl.textContent = this.state.frameInnerDiameterMm.toFixed(1);
         }
       }
+    });
+
+    this.bindPaired({
+      idBase: "frameInnerCorner",
+      min: 0,
+      max: 100,
+      decimals: 0,
+      onValue: (v) => { this.state.frameInnerCornerRadiusPct = v; }
+    });
+
+    this.bindPaired({
+      idBase: "frameEdgeBow",
+      min: -100,
+      max: 100,
+      decimals: 0,
+      onValue: (v) => { this.state.frameEdgeBowPct = v; }
     });
 
     this.bindPaired({
@@ -514,6 +512,28 @@ class StudioAppShell {
       onValue: (v) => {
         this.state.zoomPct = v;
         this.preview2D.updateSettings({ zoomPct: v });
+      }
+    });
+
+    this.bindPaired({
+      idBase: "offsetX",
+      min: -100,
+      max: 100,
+      decimals: 0,
+      onValue: (v) => {
+        this.state.offsetXPct = v;
+        this.preview2D.updateSettings({ offsetXPct: v });
+      }
+    });
+
+    this.bindPaired({
+      idBase: "offsetY",
+      min: -100,
+      max: 100,
+      decimals: 0,
+      onValue: (v) => {
+        this.state.offsetYPct = v;
+        this.preview2D.updateSettings({ offsetYPct: v });
       }
     });
 
