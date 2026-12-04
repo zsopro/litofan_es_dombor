@@ -583,6 +583,15 @@ class StudioAppShell {
 
   rebuildAndRender() {
     if (!this.sourceImg) return;
+    if (this._rebuildRaf) cancelAnimationFrame(this._rebuildRaf);
+    this._rebuildRaf = requestAnimationFrame(() => {
+      this._rebuildRaf = null;
+      this._performRebuildAndRender();
+    });
+  }
+
+  _performRebuildAndRender() {
+    if (!this.sourceImg) return;
     this.preview2D?.updateSettings({
       shapeId: this.state.shapeId,
       innerMarginPx: this.state.innerMarginPx,
