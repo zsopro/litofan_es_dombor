@@ -1,17 +1,22 @@
- /**
+/**
  * js/stlExporter.js
- * Bináris STL export a felépített 3D modellrácsból (frontZ, backZ, mask).
+ * Bináris STL export a felépített sima 3D modellhálóból.
  */
+
+import { buildSmoothSolidMeshArrays } from "./solidGeometryBuilder.js";
 
 export function exportSolidModelToBinarySTL(modelData, filename = "model.stl") {
   if (!modelData) return;
-  const { cols, rows, widthMm, heightMm, mask, frontZ, backZ } = modelData;
-  const stepX = widthMm / Math.max(1, cols - 1);
-  const stepY = heightMm / Math.max(1, rows - 1);
-  const halfW = widthMm / 2;
-  const halfH = heightMm / 2;
 
+  const { positions, indices } = buildSmoothSolidMeshArrays(modelData);
   const triangles = [];
+
+  const getPt = (vIdx) => [
+    positions[vIdx * 3],
+    positions[vIdx * 3 + 1],
+    positions[vIdx * 3 + 2]
+  ];
+
   const pushTri = (a, b, c) => {
     const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2];
     const vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
@@ -23,49 +28,11 @@ export function exportSolidModelToBinarySTL(modelData, filename = "model.stl") {
     triangles.push([nx, ny, nz, a, b, c]);
   };
 
-  const ptTop = (r, c) => {
-    const idx = r * cols + c;
-    return [-halfW + c * stepX, -halfH + r * stepY, frontZ[idx]];
-  };
-  const ptBot = (r, c) => {
-    const idx = r * cols + c;
-    return [-halfW + c * stepX, -halfH + r * stepY, backZ[idx]];
-  };
-  const isIn = (r, c) => r >= 0 && r < rows && c >= 0 && c < cols && mask[r * cols + c] === 1;
-
-  for (let r = 0; r < rows - 1; r++) {
-    for (let c = 0; c < cols - 1; c++) {
-      const i00 = r * cols + c;
-      const i10 = r * cols + (c + 1);
-      const i01 = (r + 1) * cols + c;
-      const i11 = (r + 1) * cols + (c + 1);
-      if (!mask[i00] || !mask[i10] || !mask[i01] || !mask[i11]) continue;
-
-      const t00 = ptTop(r, c), t10 = ptTop(r, c + 1), t01 = ptTop(r + 1, c), t11 = ptTop(r + 1, c + 1);
-      pushTri(t00, t10, t11);
-      pushTri(t00, t11, t01);
-
-      const b00 = ptBot(r, c), b10 = ptBot(r, c + 1), b01 = ptBot(r + 1, c), b11 = ptBot(r + 1, c + 1);
-      pushTri(b00, b11, b10);
-      pushTri(b00, b01, b11);
-
-      if (!isIn(r - 1, c) || !isIn(r - 1, c + 1)) {
-        pushTri(b00, b10, t10);
-        pushTri(b00, t10, t00);
-      }
-      if (!isIn(r + 2, c) || !isIn(r + 2, c + 1)) {
-        pushTri(b11, b01, t01);
-        pushTri(b11, t01, t11);
-      }
-      if (!isIn(r, c - 1) || !isIn(r + 1, c - 1)) {
-        pushTri(b01, b00, t00);
-        pushTri(b01, t00, t01);
-      }
-      if (!isIn(r, c + 2) || !isIn(r + 1, c + 2)) {
-        pushTri(b10, b11, t11);
-        pushTri(b10, t11, t10);
-      }
-    }
+  for (let i = 0; i < indices.length; i += 3) {
+    const a = getPt(indices[i]);
+    const b = getPt(indices[i + 1]);
+    const c = getPt(indices[i + 2]);
+    pushTri(a, b, c);
   }
 
   const bufLen = 84 + triangles.length * 50;
