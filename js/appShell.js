@@ -46,7 +46,7 @@ class StudioAppShell {
       frameEnabled: true,
       frameOuterDiameterMm: 86,
       frameInnerDiameterMm: 76,
-      frameInnerCornerRadiusPct: 20,
+      frameInnerCornerRadiusPct: 0,
       frameEdgeBowPct: 0,
       // Dombor paraméterek: alapértelmezetten SÖTÉT kiemelkedő + KÉTOLDALAS tükrözve
       baseThicknessMm: 1.8,
