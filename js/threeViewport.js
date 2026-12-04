@@ -179,7 +179,7 @@ export class ThreeViewport {
     }
 
     const material = this.createMaterial(modelData.mode, materialPreset, backlit);
-    material.side = THREE.DoubleSide;"
+    material.side = THREE.DoubleSide;
     const mesh = new THREE.Mesh(geometry, material);
     mesh.castShadow = true;
     mesh.receiveShadow = true;
