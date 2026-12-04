@@ -1,4 +1,4 @@
-/**
+fv/**
  * js/threeViewport.js
  * Valódi térfogatú 3D renderelő Dombor és Litofán módhoz, a teljes oldalbetöltés (window load)
  * után történő biztonságos méretlekéréssel, hogy ne keletkezzen korai elrendezés-figyelmeztetés.
@@ -19,7 +19,7 @@ export class ThreeViewport {
     this.backLight = null;
     this.lastModelData = null;
     this.lastMaterialPreset = "pla_white";
-    this.lastBacklit = true;
+    this.lastBacklit = true;f
     this._initialized = false;
 
     if (document.readyState === "complete") {
@@ -178,13 +178,44 @@ export class ThreeViewport {
     const topMap = new Int32Array(cols * rows).fill(-1);
     const botMap = new Int32Array(cols * rows).fill(-1);
 
+    const hasMask = (r, c) => r >= 0 && r < rows && c >= 0 && c < cols && mask[r * cols + c] === 1;
+
     for (let r = 0; r < rows; r++) {
       for (let c = 0; c < cols; c++) {
         const idx = r * cols + c;
         if (!mask[idx]) continue;
 
-        const x = -halfW + c * stepX;
-        const y = -halfH + r * stepY;
+        let x = -halfW + c * stepX;
+        let y = -halfH + r * stepY;
+
+        // Ha a rács-csúcs határvonalon van (nem minden szomszédos cella maszkos), finoman simítjuk az XY pozíciót
+        const n0 = hasMask(r - 1, c - 1);
+        const n1 = hasMask(r - 1, c);
+        const n2 = hasMask(r, c - 1);
+        const n3 = hasMask(r, c);
+        const countIn = (n0 ? 1 : 0) + (n1 ? 1 : 0) + (n2 ? 1 : 0) + (n3 ? 1 : 0);
+
+        if (countIn > 0 && countIn < 4) {
+          let sx = 0, sy = 0, sw = 0;
+          for (let dr = -1; dr <= 1; dr++) {
+            const nr = r + dr;
+            if (nr < 0 || nr >= rows) continue;
+            for (let dc = -1; dc <= 1; dc++) {
+              const nc = c + dc;
+              if (nc < 0 || nc >= cols) continue;
+              if (mask[nr * cols + nc]) {
+                const w = (dr === 0 && dc === 0) ? 2 : 1;
+                sx += (-halfW + nc * stepX) * w;
+                sy += (-halfH + nr * stepY) * w;
+                sw += w;
+              }
+            }
+          }
+          if (sw > 0) {
+            x = x * 0.45 + (sx / sw) * 0.55;
+            y = y * 0.45 + (sy / sw) * 0.55;
+          }
+        }
 
         topMap[idx] = positions.length / 3;
         positions.push(x, y, frontZ[idx]);
