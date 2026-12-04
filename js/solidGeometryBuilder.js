@@ -1,4 +1,40 @@
-oundaryRadius(shapeId, cosT, sinT) {
+/**
+ * js/solidGeometryBuilder.js
+ * 3D szilárdtest-háló generátor:
+ * - Egyetlen középponti csúcspont (r = 0), elfajult poláris csúcsok nélkül.
+ * - Konstans falvastagságú (offsetelt) belső keretkontúr a külső keretkontúr mentén.
+ * - Belső keret sarok-lekerekítés (0..100%, alap: 0, gazdagabb/nagyobb ív-letöréssel)
+ *   és élközép-görbítés / torzítás (-100..+100%, alap: 0).
+ */
+
+import * as THREE from "three";
+import { isPointInShape } from "./shapeMask.js";
+
+function sampleGridBilinear(grid, cols, rows, widthMm, heightMm, x, y) {
+  const halfW = Math.max(1e-3, widthMm / 2);
+  const halfH = Math.max(1e-3, heightMm / 2);
+  const u = ((x + halfW) / (halfW * 2)) * (cols - 1);
+  const v = ((y + halfH) / (halfH * 2)) * (rows - 1);
+
+  const c0 = Math.max(0, Math.min(cols - 1, Math.floor(u)));
+  const r0 = Math.max(0, Math.min(rows - 1, Math.floor(v)));
+  const c1 = Math.min(cols - 1, c0 + 1);
+  const r1 = Math.min(rows - 1, r0 + 1);
+
+  const fc = Math.max(0, Math.min(1, u - c0));
+  const fr = Math.max(0, Math.min(1, v - r0));
+
+  const v00 = grid[r0 * cols + c0];
+  const v10 = grid[r0 * cols + c1];
+  const v01 = grid[r1 * cols + c0];
+  const v11 = grid[r1 * cols + c1];
+
+  const top = v00 * (1 - fc) + v10 * fc;
+  const bot = v01 * (1 - fc) + v11 * fc;
+  return top * (1 - fr) + bot * fr;
+}
+
+function findBoundaryRadius(shapeId, cosT, sinT) {
   const maxR = 1.42;
   const samples = 240;
   let lastInsideR = 0.05;
