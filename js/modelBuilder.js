@@ -213,7 +213,7 @@ export function buildStudioModelData(imgEl, state) {
 
 
 
-function smoothHeightGrid(src, mask, cols, rows, strength) {
+function smoothGrid(src, mask, cols, rows, strength) {
   if (strength <= 0.001) return src;
   const out = new Float32Array(src.length);
   for (let r = 0; r < rows; r++) {
@@ -244,4 +244,12 @@ function smoothHeightGrid(src, mask, cols, rows, strength) {
     }
   }
   return out;
+}
+
+function smoothLuminanceGrid(src, mask, cols, rows, strength) {
+  return smoothGrid(src, mask, cols, rows, strength);
+}
+
+function smoothHeightGrid(src, mask, cols, rows, strength) {
+  return smoothGrid(src, mask, cols, rows, strength);
 }
