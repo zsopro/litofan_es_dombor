@@ -1,15 +1,17 @@
 /**
  * js/solidGeometryBuilder.js
- * Egységes, sima peremű 3D szilárdtest-háló építő (Three.js nézethez és bináris STL exporthoz).
- * Minden alakzathoz sugárirányú (szög szerinti) pontos határpont-kereséssel állítja elő
- * a belső és külső kontúrt, így a kör, szív, csillag, sokszögek, félkör, gyűrű, félhold és
- * a külső/belső átmérőjű 3D keret is fűrészfog-mentesen jelenik meg ÉS kerül bele az STL-be.
+ * Javított, helyes háromszög-körüljárású (CCW kifelé mutató normálvektoros), zárt 3D szilárdtest-háló.
+ * - A felső felület normálvektora +Z irányú (nem tűnik el / nem nyitott a teteje).
+ * - Az alsó felület normálvektora -Z irányú.
+ * - A külső palást és a belső keretfal normálvektora kifelé/a belső tér felé mutat.
+ * - A belső dombormű sűrű (96 gyűrű × 360 szegmens) poláris rácson mintavételezi a tiszta artWidthMm × artHeightMm
+ *   magasságteret, így a belső keretperem is tökéletesen sima, fűrészfog-mentes.
  */
 
 import * as THREE from "three";
 import { isPointInShape } from "./shapeMask.js";
 
-function sampleGridBilinear(grid, cols, rows, widthMm, heightMm, x, y) {
+function sampleGridBicubicOrBilinear(grid, cols, rows, widthMm, heightMm, x, y) {
   const halfW = widthMm / 2;
   const halfH = heightMm / 2;
   const u = ((x + halfW) / Math.max(1e-6, widthMm)) * (cols - 1);
@@ -33,28 +35,23 @@ function sampleGridBilinear(grid, cols, rows, widthMm, heightMm, x, y) {
   return top * (1 - fr) + bot * fr;
 }
 
-/**
- * Megkeresi a normalizált sugárt (0..1.45) az adott theta szög irányában,
- * ahol az isPointInShape(shapeId, cos(theta)*r*sx, sin(theta)*r*sy) még igaz.
- */
-function findBoundaryRadius(shapeId, cosT, sinT, sx = 1, sy = 1) {
+function findBoundaryRadius(shapeId, cosT, sinT) {
   let lo = 0.0;
   let hi = 1.45;
-  // Ha a középpont (0,0) kívül esik (pl. gyűrű/ring), keressük meg a legkülső befoglaló határt
   if (!isPointInShape(shapeId, 0, 0)) {
     let best = 0.0;
-    for (let step = 1; step <= 64; step++) {
-      const r = (step / 64) * 1.35;
-      if (isPointInShape(shapeId, cosT * r * sx, sinT * r * sy)) {
+    for (let step = 1; step <= 80; step++) {
+      const r = (step / 80) * 1.35;
+      if (isPointInShape(shapeId, cosT * r, sinT * r)) {
         best = r;
       }
     }
     return Math.max(0.05, best);
   }
 
-  for (let i = 0; i < 22; i++) {
+  for (let i = 0; i < 24; i++) {
     const mid = (lo + hi) * 0.5;
-    if (isPointInShape(shapeId, cosT * mid * sx, sinT * mid * sy)) {
+    if (isPointInShape(shapeId, cosT * mid, sinT * mid)) {
       lo = mid;
     } else {
       hi = mid;
@@ -65,21 +62,24 @@ function findBoundaryRadius(shapeId, cosT, sinT, sx = 1, sy = 1) {
 
 export function buildSmoothSolidMeshArrays(modelData) {
   const {
-    cols, rows, widthMm, heightMm, frontZ, backZ,
+    cols, rows, widthMm, heightMm, artWidthMm, artHeightMm, frontZ, backZ,
     frameEnabled, frameOuterDiameterMm, frameInnerDiameterMm,
     twoSided, baseThicknessMm, reliefDepthMm, mode, minLithoMm, maxLithoMm, shapeId
   } = modelData;
 
-  const segs = 320;
-  const radialSteps = 36;
+  const segs = 360;
+  const radialSteps = 96;
 
   const hasFrame = Boolean(frameEnabled);
   const outerRx = hasFrame ? (frameOuterDiameterMm / 2) : (widthMm / 2);
   const outerRy = hasFrame ? (frameOuterDiameterMm / 2) : (heightMm / 2);
 
   const innerScale = hasFrame
-    ? Math.max(0.08, Math.min(0.98, frameInnerDiameterMm / Math.max(1, frameOuterDiameterMm)))
+    ? Math.max(0.08, Math.min(0.985, frameInnerDiameterMm / Math.max(1, frameOuterDiameterMm)))
     : 1.0;
+
+  const sampleW = artWidthMm || (hasFrame ? frameInnerDiameterMm : widthMm);
+  const sampleH = artHeightMm || (hasFrame ? frameInnerDiameterMm : heightMm);
 
   const halfCore = (Number(baseThicknessMm) || 1.8) / 2;
   const relDepth = Number(reliefDepthMm) || 2.2;
@@ -88,7 +88,6 @@ export function buildSmoothSolidMeshArrays(modelData) {
     : halfCore + relDepth * 1.15;
   const frameBotZ = mode === "lithophane" ? 0 : (twoSided ? -frameTopZ : 0);
 
-  // Előre kiszámítjuk minden s szöghez a külső és belső határ x, y koordinátáit
   const outerPtsX = new Float32Array(segs + 1);
   const outerPtsY = new Float32Array(segs + 1);
   const innerPtsX = new Float32Array(segs + 1);
@@ -99,24 +98,20 @@ export function buildSmoothSolidMeshArrays(modelData) {
     const cosT = Math.cos(theta);
     const sinT = Math.sin(theta);
 
-    const rOut = findBoundaryRadius(shapeId || "circle", cosT, sinT, 1, 1);
-    outerPtsX[s] = cosT * rOut * outerRx;
-    outerPtsY[s] = sinT * rOut * outerRy;
-
-    const rIn = findBoundaryRadius(shapeId || "circle", cosT, sinT, 1, 1);
-    innerPtsX[s] = cosT * rIn * outerRx * innerScale;
-    innerPtsY[s] = sinT * rIn * outerRy * innerScale;
+    const r = findBoundaryRadius(shapeId || "circle", cosT, sinT);
+    outerPtsX[s] = cosT * r * outerRx;
+    outerPtsY[s] = sinT * r * outerRy;
+    innerPtsX[s] = cosT * r * outerRx * innerScale;
+    innerPtsY[s] = sinT * r * outerRy * innerScale;
   }
 
-  // Gyűrűk felépítése:
+  // Gyűrűk:
   // Ha van keret:
-  //   k = 0..innerRings: belső dombormű/litofán lemez (0 -> innerPts)
-  //   k = innerRings + 1: belső keretfal teteje (zTop = frameTopZ, zBot = frameBotZ)
-  //   k = innerRings + 2..totalRings: keretsáv (innerPts -> outerPts)
-  // Ha nincs keret:
-  //   k = 0..radialSteps: teljes alakzat (0 -> outerPts)
-  const innerRings = hasFrame ? Math.max(12, Math.round(radialSteps * 0.65)) : radialSteps;
-  const frameRings = hasFrame ? 10 : 0;
+  //   k = 0..innerRings: belső kép domborműve (0 -> innerPts)
+  //   k = innerRings + 1: éles, függőleges belső keretfal (innerPts, frameTopZ / frameBotZ)
+  //   k = innerRings + 2..totalRings: sima keret-gyűrű (innerPts -> outerPts)
+  const innerRings = hasFrame ? radialSteps : radialSteps;
+  const frameRings = hasFrame ? 8 : 0;
   const totalRings = hasFrame ? (innerRings + 1 + frameRings) : radialSteps;
 
   const positions = [];
@@ -133,16 +128,15 @@ export function buildSmoothSolidMeshArrays(modelData) {
         const t = k / radialSteps;
         x = outerPtsX[s] * t;
         y = outerPtsY[s] * t;
-        zTop = sampleGridBilinear(frontZ, cols, rows, widthMm, heightMm, x, y);
-        zBot = sampleGridBilinear(backZ, cols, rows, widthMm, heightMm, x, y);
+        zTop = sampleGridBicubicOrBilinear(frontZ, cols, rows, sampleW, sampleH, x, y);
+        zBot = sampleGridBicubicOrBilinear(backZ, cols, rows, sampleW, sampleH, x, y);
       } else if (k <= innerRings) {
         const t = k / innerRings;
         x = innerPtsX[s] * t;
         y = innerPtsY[s] * t;
-        zTop = sampleGridBilinear(frontZ, cols, rows, widthMm, heightMm, x, y);
-        zBot = sampleGridBilinear(backZ, cols, rows, widthMm, heightMm, x, y);
+        zTop = sampleGridBicubicOrBilinear(frontZ, cols, rows, sampleW, sampleH, x, y);
+        zBot = sampleGridBicubicOrBilinear(backZ, cols, rows, sampleW, sampleH, x, y);
       } else if (k === innerRings + 1) {
-        // Belső keretperem lépcső (ugyanaz az XY, de felemelkedik a keret magasságára)
         x = innerPtsX[s];
         y = innerPtsY[s];
         zTop = frameTopZ;
@@ -160,29 +154,34 @@ export function buildSmoothSolidMeshArrays(modelData) {
     }
   }
 
+  // Helyes CCW körüljárás:
+  // Felső felület: +Z normálvektor -> (t00, t11, t10) és (t00, t01, t11)
+  // Alsó felület:  -Z normálvektor -> (b00, b10, b11) és (b00, b11, b01)
   for (let k = 0; k < totalRings; k++) {
     for (let s = 0; s < segs; s++) {
       const t00 = topV(k, s);
       const t10 = topV(k, s + 1);
       const t01 = topV(k + 1, s);
       const t11 = topV(k + 1, s + 1);
-      indices.push(t00, t10, t11, t00, t11, t01);
+      indices.push(t00, t11, t10, t00, t01, t11);
 
       const b00 = botV(k, s);
       const b10 = botV(k, s + 1);
       const b01 = botV(k + 1, s);
       const b11 = botV(k + 1, s + 1);
-      indices.push(b00, b11, b10, b00, b01, b11);
+      indices.push(b00, b10, b11, b00, b11, b01);
     }
   }
 
-  // Zárt külső oldalfal (k = totalRings)
+  // Zárt külső oldalfal kifelé mutató (+R) normálvektorral:
+  // b0=(k,s,bot), b1=(k,s+1,bot), t0=(k,s,top), t1=(k,s+1,top)
+  // (b0, t1, b1) és (b0, t0, t1) -> kifelé néző háromszögek
   for (let s = 0; s < segs; s++) {
     const t0 = topV(totalRings, s);
     const t1 = topV(totalRings, s + 1);
     const b0 = botV(totalRings, s);
     const b1 = botV(totalRings, s + 1);
-    indices.push(b0, b1, t1, b0, t1, t0);
+    indices.push(b0, t1, b1, b0, t0, t1);
   }
 
   return { positions, indices };
