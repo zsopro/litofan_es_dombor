@@ -1,14 +1,20 @@
 /**
  * js/appShell.js
  * Összeköti a catalog.json menüt, a Dombor és Litofán módokat, a külső/belső átmérőjű 3D keretet,
- * a pontos számbeviteli mezőket (csúszkával szinkronizálva), a 2D előnézeteket, a 3D renderelőt
- * és a bináris STL exportot.
+ * a pontos számbeviteli mezőket (csúszkával szinkronizálva), a 2D előnézeteket, a 3D renderelőt,
+ * a színes nyomtatási beállítást (színes kép + szükséges színek/filamentek) és az STL / .3MF exportot.
  */
 
 import { ThreeViewport } from "./threeViewport.js";
 import { Preview2DPanel } from "./preview2D.js";
 import { buildStudioModelData } from "./modelBuilder.js";
 import { exportSolidModelToBinarySTL } from "./stlExporter.js";
+import {
+  analyzeColorPrintData,
+  downloadDataUrlImage,
+  printDataUrlImage,
+  exportColorModelTo3MF
+} from "./colorPrint.js";
 import { getLanguage, setLanguage, applyTranslationsToDOM, t } from "./i18n.js";
 
 function getShapeLabel(shapeId) {
@@ -27,6 +33,7 @@ class StudioAppShell {
     this.sourceImg = null;
     this.isUserImage = false;
     this.latestModelData = null;
+    this.latestColorPrint = null;
 
     this.state = {
       mode: "emboss", // "emboss" | "lithophane"
@@ -42,6 +49,8 @@ class StudioAppShell {
       gamma: 1.0,
       edgeSmoothStrength: 0.45,
       resolution: 320,
+      // Színes nyomtatás (Litofán és Dombor módban is elérhető)
+      colorPrintEnabled: false,
       // 3D keret paraméterek (külső és belső átmérő mm-ben)
       frameEnabled: true,
       frameOuterDiameterMm: 86,
@@ -114,6 +123,7 @@ class StudioAppShell {
       this.renderCatalog(searchInput?.value || "");
       this.renderInspector();
       this.updateHeaderBadges();
+      this.updateColorPrintUI();
       const statusEl = document.getElementById("imageStatusText");
       if (statusEl && !this.isUserImage) {
         statusEl.textContent = t("ui.noImageLoaded");
@@ -170,6 +180,7 @@ class StudioAppShell {
           <p><strong>${t("profile.activeMode")}:</strong> ${this.state.mode === "lithophane" ? t("profile.modeLitho") : t("profile.modeEmbossTwoSided")}</p>
           <p><strong>${t("profile.frame")}:</strong> ${this.state.frameEnabled ? t("profile.frameOn", { outer: this.state.frameOuterDiameterMm, inner: this.state.frameInnerDiameterMm }) : t("profile.frameOff")}</p>
           <p><strong>${t("profile.shape")}:</strong> ${getShapeLabel(this.state.shapeId)}</p>
+          <p><strong>${t("colorPrint.title")}:</strong> ${this.state.colorPrintEnabled ? t("colorPrint.enabled") : t("colorPrint.disabled")}</p>
         `;
       }
       profileDialog?.showModal();
@@ -264,9 +275,6 @@ class StudioAppShell {
     }
   }
 
-  /**
-   * Csúszka + pontos számbeviteli mező (input[type="number"]) páros HTML generálása.
-   */
   renderPairedParam({ idBase, label, unit = "", min, max, step = 1, value, decimals = 0 }) {
     const formatted = decimals > 0 ? Number(value).toFixed(decimals) : String(Math.round(Number(value)));
     return `
@@ -278,6 +286,37 @@ class StudioAppShell {
         <div class="param-controls-row">
           <input id="rng_${idBase}" type="range" min="${min}" max="${max}" step="${step}" value="${value}" />
           <input id="num_${idBase}" class="param-num-input" type="number" min="${min}" max="${max}" step="${step}" value="${formatted}" aria-label="${label}" />
+        </div>
+      </div>
+    `;
+  }
+
+  renderColorPrintSectionHtml() {
+    return `
+      <div class="color-print-box">
+        <label class="checkbox-row">
+          <input id="ctrlColorPrintEnabled" type="checkbox" ${this.state.colorPrintEnabled ? "checked" : ""} />
+          <span>${t("colorPrint.enable")}</span>
+        </label>
+        <div id="colorPrintPanelBody" style="display:${this.state.colorPrintEnabled ? "block" : "none"};margin-top:8px;">
+          <div class="color-preview-grid">
+            <div class="color-preview-cell">
+              <span>${t("colorPrint.generatedColor")}</span>
+              <img id="colorPrintPreviewImg" alt="Color print" />
+            </div>
+            <div class="color-preview-cell">
+              <span>${t("colorPrint.mirroredBack")}</span>
+              <img id="colorPrintMirroredImg" alt="Mirrored color print" />
+            </div>
+          </div>
+          <div class="color-action-row">
+            <button type="button" id="btnDownloadColorImg" class="ghost-btn compact-btn">${t("colorPrint.downloadImg")}</button>
+            <button type="button" id="btnPrintColorImg" class="ghost-btn compact-btn">${t("colorPrint.printImg")}</button>
+          </div>
+          <div class="palette-section-title">${t("colorPrint.requiredFilaments")}</div>
+          <div id="colorPrintFilamentsList" class="palette-swatches"></div>
+          <div class="palette-section-title">${t("colorPrint.imagePalette")}</div>
+          <div id="colorPrintImageSwatches" class="palette-swatches"></div>
         </div>
       </div>
     `;
@@ -338,6 +377,7 @@ class StudioAppShell {
           <input id="ctrlBacklit" type="checkbox" ${this.state.backlit ? "checked" : ""} />
           <span>${t("param.backlit")}</span>
         </label>
+        ${this.renderColorPrintSectionHtml()}
       `;
     } else {
       specificCard.innerHTML = `
@@ -356,6 +396,7 @@ class StudioAppShell {
           <input id="ctrlInvertRelief" type="checkbox" ${this.state.invertRelief ? "checked" : ""} />
           <span>${t("param.invertRelief")}</span>
         </label>
+        ${this.renderColorPrintSectionHtml()}
         <label class="param-field">
           <span>${t("param.material")}</span>
           <select id="ctrlMaterial">
@@ -381,7 +422,7 @@ class StudioAppShell {
         <input id="ctrlFlipH" type="checkbox" ${this.state.flipHorizontal ? "checked" : ""} />
         <span>${t("param.flipH")}</span>
       </label>
-      <button type="button" id="ctrlExportStlBtn" class="btn-export-stl">${t("btn.exportStl")}</button>
+      <button type="button" id="ctrlExportStlBtn" class="btn-export-stl">${this.getExportButtonLabel()}</button>
     `;
 
     container.appendChild(modeCard);
@@ -391,6 +432,58 @@ class StudioAppShell {
 
     this.bindInspectorEvents();
     this.preview2D.render();
+    this.updateColorPrintUI();
+  }
+
+  getExportButtonLabel() {
+    return this.state.colorPrintEnabled ? t("btn.export3mf") : t("btn.exportStl");
+  }
+
+  updateExportButtonLabel() {
+    const btn = document.getElementById("ctrlExportStlBtn");
+    if (btn) {
+      btn.textContent = this.getExportButtonLabel();
+    }
+  }
+
+  updateColorPrintUI() {
+    const bodyEl = document.getElementById("colorPrintPanelBody");
+    if (bodyEl) {
+      bodyEl.style.display = this.state.colorPrintEnabled ? "block" : "none";
+    }
+    this.updateExportButtonLabel();
+
+    if (!this.state.colorPrintEnabled || !this.sourceImg) return;
+
+    const info = analyzeColorPrintData(this.sourceImg, this.state);
+    this.latestColorPrint = info;
+
+    const colorImgEl = document.getElementById("colorPrintPreviewImg");
+    const mirrorImgEl = document.getElementById("colorPrintMirroredImg");
+    if (colorImgEl) colorImgEl.src = info.colorImageDataUrl;
+    if (mirrorImgEl) mirrorImgEl.src = info.mirroredColorDataUrl;
+
+    const filListEl = document.getElementById("colorPrintFilamentsList");
+    if (filListEl) {
+      filListEl.innerHTML = info.filaments
+        .map(
+          (f) =>
+            `<span class="swatch-item"><span class="swatch-box" style="background:${f.hex}"></span>${t(f.key)} (${f.hex})</span>`
+        )
+        .join("");
+    }
+
+    const imgSwatchesEl = document.getElementById("colorPrintImageSwatches");
+    if (imgSwatchesEl) {
+      imgSwatchesEl.innerHTML = info.imageColors.length
+        ? info.imageColors
+            .map(
+              (c) =>
+                `<span class="swatch-item"><span class="swatch-box" style="background:${c.hex}"></span>${c.hex} (${c.pct}%)</span>`
+            )
+            .join("")
+        : `<span class="palette-empty">${t("colorPrint.noColors")}</span>`;
+    }
   }
 
   bindInspectorEvents() {
@@ -491,6 +584,29 @@ class StudioAppShell {
       this.rebuildAndRender();
     });
 
+    document.getElementById("ctrlColorPrintEnabled")?.addEventListener("change", (e) => {
+      this.state.colorPrintEnabled = Boolean(e.target.checked);
+      this.updateColorPrintUI();
+    });
+
+    document.getElementById("btnDownloadColorImg")?.addEventListener("click", () => {
+      if (!this.latestColorPrint) this.updateColorPrintUI();
+      if (!this.latestColorPrint) return;
+      downloadDataUrlImage(
+        this.latestColorPrint.mirroredColorDataUrl,
+        `${this.state.mode}_${this.state.shapeId}_szines_tukrozott.png`
+      );
+    });
+
+    document.getElementById("btnPrintColorImg")?.addEventListener("click", () => {
+      if (!this.latestColorPrint) this.updateColorPrintUI();
+      if (!this.latestColorPrint) return;
+      printDataUrlImage(
+        this.latestColorPrint.mirroredColorDataUrl,
+        `${this.state.mode}_${this.state.shapeId}_color_print`
+      );
+    });
+
     document.getElementById("ctrlMaterial")?.addEventListener("change", (e) => {
       this.state.materialPreset = e.target.value;
       this.rebuildAndRender();
@@ -555,14 +671,27 @@ class StudioAppShell {
 
     document.getElementById("ctrlExportStlBtn")?.addEventListener("click", () => {
       if (!this.latestModelData) return;
-      const name = `${this.state.mode}_${this.state.shapeId}_${Math.round(this.latestModelData.widthMm)}x${Math.round(this.latestModelData.heightMm)}mm.stl`;
-      exportSolidModelToBinarySTL(this.latestModelData, name);
+      const dimPart = `${Math.round(this.latestModelData.widthMm)}x${Math.round(this.latestModelData.heightMm)}mm`;
+      if (this.state.colorPrintEnabled) {
+        const info = this.latestColorPrint || analyzeColorPrintData(this.sourceImg, this.state);
+        const localizedFilaments = (info.filaments || []).map((f) => ({
+          ...f,
+          label: t(f.key)
+        }));
+        exportColorModelTo3MF(
+          this.latestModelData,
+          { ...info, filaments: localizedFilaments },
+          `${this.state.mode}_${this.state.shapeId}_${dimPart}_color.3mf`
+        );
+      } else {
+        exportSolidModelToBinarySTL(
+          this.latestModelData,
+          `${this.state.mode}_${this.state.shapeId}_${dimPart}.stl`
+        );
+      }
     });
   }
 
-  /**
-   * Szinkronban tartja a range csúszkát és a number beviteli mezőt.
-   */
   bindPaired({ idBase, min, max, decimals = 0, onValue }) {
     const rng = document.getElementById(`rng_${idBase}`);
     const num = document.getElementById(`num_${idBase}`);
@@ -623,6 +752,7 @@ class StudioAppShell {
 
     this.latestModelData = buildStudioModelData(this.sourceImg, this.state);
     this.viewport?.updateSolidMesh(this.latestModelData, this.state.materialPreset, this.state.backlit);
+    this.updateColorPrintUI();
   }
 
   createDemoArt() {
